@@ -18,6 +18,10 @@ export const CONSTANTS = {
   AUTHORING_BACKEND: env.SUNBIRD_BACKEND || 'http://localhost:3011',
   BNRC_MSG91_TEMPLATE_ID: env.BNRC_MSG91_TEMPLATE_ID || '',
   BNRC_USER_DEFAULT_PASSWORD: env.BNRC_USER_DEFAULT_PASSWORD || '',
+  // Meghalaya ANM self-registration (publicApi_v8/meghalayaUser.ts). Org id and channel come from the
+  // client; until both are set, /createUser answers 503 instead of creating users in the wrong org.
+  MEGHALAYA_ORG_ID: env.MEGHALAYA_ORG_ID || '',
+  MEGHALAYA_ORG_NAME: env.MEGHALAYA_ORG_NAME || '',
   NETWORK_HUB_SERVICE_BACKEND:
     env.NETWORK_HUB_SERVICE_BACKEND || 'http://localhost:3013',
 
