@@ -32,7 +32,6 @@ export const meghalayaUserCreation = express.Router()
 export interface MeghalayaUserDetails {
   appointedBy: string
   block: string
-  deployedFrom: string
   designation: 'ANM_MEGHALAYA'
   district: string
   dob: string
@@ -40,10 +39,8 @@ export interface MeghalayaUserDetails {
   facilityName: string
   facilityType: string
   firstName: string
-  gender: string // Male | Female | Others (checked by meghalayaSchema)
   lastName: string
   phone: number
-  qualification: string
   role: 'In Service'
   roleForInService: 'Public Health Facility'
   serviceType: 'Regular' | 'Contractual'
@@ -54,6 +51,9 @@ const ACCESS_DENIED_MESSAGE = 'Access denied! Please contact admin at help.eksha
 const NOT_CONFIGURED_MESSAGE = 'Meghalaya registration is not open yet. Please try again later.'
 /** Existing accounts in these orgs may be moved into the Meghalaya org on registration. */
 const MIGRATABLE_ORGS = ['aastrika', 'SPhere Team 1']
+/** Every Meghalaya ANM is female and ANM-qualified, so the form no longer asks; the profile stores these. */
+export const MEGHALAYA_ANM_GENDER = 'Female'
+export const MEGHALAYA_ANM_QUALIFICATION = 'ANM'
 
 /** Same rules as the eagle-fusion form, so the API never stores what the form would refuse. */
 const NAME = Joi.string().trim().pattern(/^[A-Za-z][A-Za-z\s.']*$/).max(60)
@@ -94,7 +94,8 @@ export const meghalayaSchema = Joi.object({
     then: PLACE.required().messages({ [REQUIRED]: 'Appointed by is required for contractual staff' }),
   }),
   block: PLACE.required().messages({ [REQUIRED]: 'Block is required' }),
-  deployedFrom: PLACE.allow('').default(''),
+  // Removed from the form. Accepted and dropped so a page loaded before the release still registers.
+  deployedFrom: Joi.any().strip(),
   // The ANM form has no designation field; it always sends this one.
   designation: Joi.string().valid('ANM_MEGHALAYA').required(),
   district: PLACE.required().messages({ [REQUIRED]: 'District is required' }),
@@ -104,11 +105,11 @@ export const meghalayaSchema = Joi.object({
   facilityName: PLACE.required().messages({ [REQUIRED]: 'Facility name is required' }),
   facilityType: PLACE.required().messages({ [REQUIRED]: 'Facility type is required' }),
   firstName: NAME.required().messages({ [REQUIRED]: 'First name is required' }),
-  gender: Joi.string().valid('Male', 'Female', 'Others').required(),
+  gender: Joi.any().strip(), // removed from the form; stored as MEGHALAYA_ANM_GENDER
   lastName: NAME.required().messages({ [REQUIRED]: 'Last name is required', 'string.empty': 'Last name is required' }),
   phone: requiredPhoneValidator.min(6000000000).max(9999999999)
     .messages({ 'number.max': 'Phone number is invalid', 'number.min': 'Phone number is invalid' }),
-  qualification: PLACE.required().messages({ [REQUIRED]: 'Qualification is required' }),
+  qualification: Joi.any().strip(), // removed from the form; stored as MEGHALAYA_ANM_QUALIFICATION
   role: Joi.string().valid('In Service').required(),
   roleForInService: Joi.string().valid('Public Health Facility').required(),
   serviceType: Joi.string().valid('Regular', 'Contractual').required()
@@ -136,14 +137,14 @@ export async function updateMeghalayaProfile(user: MeghalayaUserDetails, userId:
           profileDetails: {
             preferences: { language: 'en' },
             profileReq: {
-              academics: [{ nameOfInstitute: '', nameOfQualification: user.qualification, type: 'GRADUATE', yearOfPassing: '' }],
+              academics: [{ nameOfInstitute: '', nameOfQualification: MEGHALAYA_ANM_QUALIFICATION, type: 'GRADUATE', yearOfPassing: '' }],
               id: userId,
               personalDetails: {
                 countryCode: '+91',
                 dob: user.dob,
                 email: '',
                 firstname: user.firstName,
-                gender: user.gender,
+                gender: MEGHALAYA_ANM_GENDER,
                 knownLanguages: [],
                 mobile: String(user.phone),
                 phone: String(user.phone),
@@ -157,7 +158,6 @@ export async function updateMeghalayaProfile(user: MeghalayaUserDetails, userId:
                 appointedBy: user.appointedBy,
                 block: user.block,
                 completePostalAddress: '',
-                deployedFrom: user.deployedFrom,
                 designation: user.designation,
                 doj: '',
                 facilityCode: user.facilityCode,
@@ -170,7 +170,7 @@ export async function updateMeghalayaProfile(user: MeghalayaUserDetails, userId:
                 // Faculty / Others); the specific post is in designation.
                 profession: 'Healthcare Worker',
                 professionOtherSpecify: '',
-                qualification: user.qualification,
+                qualification: MEGHALAYA_ANM_QUALIFICATION,
                 roleForInService: user.roleForInService,
                 serviceType: user.serviceType,
               }],
