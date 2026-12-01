@@ -31,18 +31,15 @@ function formValues(overrides = {}) {
   return {
     appointedBy: '',
     block: 'Mylliem',
-    deployedFrom: '',
     designation: 'ANM_MEGHALAYA',
     district: 'East Khasi Hills',
     dob: '07/04/1990',
     facilityType: 'Sub Centre',
     facilityName: 'SC Mawlai',
     firstName: 'Ibanri',
-    gender: 'Female',
     facilityCode: 'IN1710000607',
     lastName: 'Kharkongor',
     phone: 9876543210,
-    qualification: 'ANM',
     role: 'In Service',
     roleForInService: 'Public Health Facility',
     serviceType: 'Regular',
@@ -92,7 +89,16 @@ describe('meghalayaSchema', () => {
     expect(meghalayaSchema.validate(formValues({ email: 'a@b.com' })).error).toBeDefined()
     expect(meghalayaSchema.validate(formValues({ title: 'Mrs' })).error).toBeDefined()
     expect(meghalayaSchema.validate(formValues({ facilityCode: '1234' })).error).toBeDefined()
-    expect(meghalayaSchema.validate(formValues({ deployedFrom: '', facilityCode: '' })).error).toBeUndefined()
+    expect(meghalayaSchema.validate(formValues({ facilityCode: '' })).error).toBeUndefined()
+  })
+
+  it('needs no gender, qualification or deployed-from, and drops them when an older page still sends them', () => {
+    const { error, value } = meghalayaSchema.validate(
+      formValues({ deployedFrom: 'Shillong', gender: 'Male', qualification: 'GNM' }))
+    expect(error).toBeUndefined()
+    expect(value).not.toHaveProperty('gender')
+    expect(value).not.toHaveProperty('qualification')
+    expect(value).not.toHaveProperty('deployedFrom')
   })
 
   it('rejects fields the form never sends', () => {
@@ -157,8 +163,24 @@ describe('POST /createUser', () => {
     expect(profile.academics[0].nameOfQualification).toBe('ANM')
     expect(profile.professionalDetails[0]).toEqual(expect.objectContaining({
       block: 'Mylliem', designation: 'ANM_MEGHALAYA', facilityCode: 'IN1710000607', facilityName: 'SC Mawlai', facilityType: 'Sub Centre',
-      name: 'Meghalaya Health', profession: 'Healthcare Worker', serviceType: 'Regular',
+      name: 'Meghalaya Health', profession: 'Healthcare Worker', qualification: 'ANM', serviceType: 'Regular',
     }))
+    expect(profile.professionalDetails[0]).not.toHaveProperty('deployedFrom')
+  })
+
+  it('stores Female and ANM even when an older page sends other values', async () => {
+    mockAxios
+      .mockResolvedValueOnce(noUser)
+      .mockResolvedValueOnce(upstreamOk({ result: { userId: 'new-user' } }))
+      .mockResolvedValueOnce(upstreamOk({ result: { response: 'SUCCESS' } }))
+      .mockResolvedValueOnce(upstreamOk({}))
+    const res = await agent().post('/createUser').send(body(formValues({ deployedFrom: 'Tura', gender: 'Male', qualification: 'GNM' })))
+    expect(res.status).toBe(200)
+    const profile = callsTo('/private/v1/update')[0][0].data.request.profileDetails.profileReq
+    expect(profile.personalDetails.gender).toBe('Female')
+    expect(profile.academics[0].nameOfQualification).toBe('ANM')
+    expect(profile.professionalDetails[0].qualification).toBe('ANM')
+    expect(profile.professionalDetails[0]).not.toHaveProperty('deployedFrom')
   })
 
   it('rejects a registration without a last name', async () => {
