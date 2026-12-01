@@ -18,6 +18,10 @@ export const CONSTANTS = {
   AUTHORING_BACKEND: env.SUNBIRD_BACKEND || 'http://localhost:3011',
   BNRC_MSG91_TEMPLATE_ID: env.BNRC_MSG91_TEMPLATE_ID || '',
   BNRC_USER_DEFAULT_PASSWORD: env.BNRC_USER_DEFAULT_PASSWORD || '',
+  // Meghalaya ANM self-registration (publicApi_v8/meghalayaUser.ts). Defaults are the prod org
+  // (api.org.create, 2026-12-01); set the env vars where the org id differs (e.g. staging).
+  MEGHALAYA_ORG_ID: env.MEGHALAYA_ORG_ID || '0147136950185410561469',
+  MEGHALAYA_ORG_NAME: env.MEGHALAYA_ORG_NAME || 'Department of Health and Family Welfare, Meghalaya',
   NETWORK_HUB_SERVICE_BACKEND:
     env.NETWORK_HUB_SERVICE_BACKEND || 'http://localhost:3013',
 
