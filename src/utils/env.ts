@@ -42,10 +42,10 @@ export const CONSTANTS = {
     || '',
   BNRC_USER_DEFAULT_PASSWORD: env.BNRC_USER_DEFAULT_PASSWORD || '',
   BNRC_USER_ORGANISATION_ID: env.BNRC_USER_ORGANISATION_ID || '',
-  // Meghalaya ANM self-registration (publicApi_v8/meghalayaUser.ts). Org id and channel come from the
-  // client; until both are set, /createUser answers 503 instead of creating users in the wrong org.
-  MEGHALAYA_ORG_ID: env.MEGHALAYA_ORG_ID || '',
-  MEGHALAYA_ORG_NAME: env.MEGHALAYA_ORG_NAME || '',
+  // Meghalaya ANM self-registration (publicApi_v8/meghalayaUser.ts). Defaults are the prod org
+  // (api.org.create, 2026-12-01); set the env vars where the org id differs (e.g. staging).
+  MEGHALAYA_ORG_ID: env.MEGHALAYA_ORG_ID || '0147136950185410561469',
+  MEGHALAYA_ORG_NAME: env.MEGHALAYA_ORG_NAME || 'Department of Health and Family Welfare, Meghalaya',
   NETWORK_HUB_SERVICE_BACKEND:
     env.NETWORK_HUB_SERVICE_BACKEND || 'http://localhost:3013',
 

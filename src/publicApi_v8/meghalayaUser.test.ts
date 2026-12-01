@@ -32,7 +32,7 @@ function formValues(overrides = {}) {
     appointedBy: '',
     block: 'Mylliem',
     deployedFrom: '',
-    designation: 'ANM-Meghalaya',
+    designation: 'ANM_MEGHALAYA',
     district: 'East Khasi Hills',
     dob: '07/04/1990',
     facilityType: 'Sub Centre',
@@ -156,7 +156,7 @@ describe('POST /createUser', () => {
     }))
     expect(profile.academics[0].nameOfQualification).toBe('ANM')
     expect(profile.professionalDetails[0]).toEqual(expect.objectContaining({
-      block: 'Mylliem', designation: 'ANM-Meghalaya', facilityCode: 'IN1710000607', facilityName: 'SC Mawlai', facilityType: 'Sub Centre',
+      block: 'Mylliem', designation: 'ANM_MEGHALAYA', facilityCode: 'IN1710000607', facilityName: 'SC Mawlai', facilityType: 'Sub Centre',
       name: 'Meghalaya Health', profession: 'Healthcare Worker', serviceType: 'Regular',
     }))
   })

@@ -24,7 +24,7 @@ import { requiredPhoneValidator } from '../utils/orgSignupValidators'
  * form: OTP send/resend/validate through MSG91, then /createUser creates the Sunbird user in the
  * Meghalaya org (or moves an existing Aastrika user there) and fills the profile.
  *
- * Org id and channel come from MEGHALAYA_ORG_ID / MEGHALAYA_ORG_NAME. Until they are set,
+ * Org id and channel come from MEGHALAYA_ORG_ID / MEGHALAYA_ORG_NAME (default: the prod org). If either is empty,
  * /createUser answers 503.
  */
 export const meghalayaUserCreation = express.Router()
@@ -33,7 +33,7 @@ export interface MeghalayaUserDetails {
   appointedBy: string
   block: string
   deployedFrom: string
-  designation: 'ANM-Meghalaya'
+  designation: 'ANM_MEGHALAYA'
   district: string
   dob: string
   facilityCode: string
@@ -96,7 +96,7 @@ export const meghalayaSchema = Joi.object({
   block: PLACE.required().messages({ [REQUIRED]: 'Block is required' }),
   deployedFrom: PLACE.allow('').default(''),
   // The ANM form has no designation field; it always sends this one.
-  designation: Joi.string().valid('ANM-Meghalaya').required(),
+  designation: Joi.string().valid('ANM_MEGHALAYA').required(),
   district: PLACE.required().messages({ [REQUIRED]: 'District is required' }),
   dob: DOB.required().messages({ [REQUIRED]: 'Date of birth is required' }),
   /** HFR facility id (e.g. IN1710000677); '' when the facility was typed. */
