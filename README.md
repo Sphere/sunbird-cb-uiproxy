@@ -99,7 +99,6 @@ The `data_node` table is the bridge between search and recommendations: APIs fir
 
 | Use Case | Index | Files | Access Method |
 |---|---|---|---|
-| User autocomplete (firstName / lastName matching) | `user_alias` | `protectedApi_v8/autoCompletev2.ts` | `elasticsearch` npm client |
 | Homepage and content search autocomplete | content indices | `publicApi_v8/home.ts`, `protectedApi_v8/content.ts` | HTTP (`axios` → `ES_BASE`) |
 | Infosys radio content search | `lexcontentindex` | `protectedApi_v8/infyradio.ts` | HTTP (`axios` → `ES_BASE`) |
 | Topic autocomplete | `lex_topic` | `protectedApi_v8/user/topic.ts` | HTTP (`axios` → `ES_BASE`) |
@@ -294,7 +293,6 @@ Require a valid Keycloak JWT token in the `Authorization: Bearer <token>` header
 | `/protected/v8/certifications/*` | Certification management |
 | `/protected/v8/cohorts/*` | Cohort management |
 | `/protected/v8/competency/*` | Competency framework |
-| `/protected/v8/entityCompetency/*` | Entity-competency mapping |
 | `/protected/v8/profanity/*` | Content profanity/validation |
 | `/protected/v8/counter/*` | Counter service |
 
@@ -306,7 +304,6 @@ Require a valid Keycloak JWT token in the `Authorization: Bearer <token>` header
 | `/protected/v8/recommendation/*` | Content recommendations |
 | `/protected/v8/recommendationEngineV2/*` | ML-based recommendation engine v2 |
 | `/protected/v8/autoEnrollmentv2/*` | Auto-enrollment in courses |
-| `/protected/v8/autoCompletev2/*` | Auto-completion of course segments |
 | `/protected/v8/updateProgressv2/*` | Learning progress tracking v2 |
 | `/protected/v8/updateProgressv3/*` | Learning progress tracking v3 |
 | `/protected/v8/attended-content/*` | Attended/viewed content tracking |

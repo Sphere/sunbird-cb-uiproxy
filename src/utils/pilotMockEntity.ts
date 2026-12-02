@@ -9,8 +9,8 @@ import { logError, logInfo } from './logger'
  *
  * SWITCH ON/OFF : PILOT_MOCK_ENTITY_ENABLED ('true' to enable, off by default)
  * CHANGE DATA   : replace the json at PILOT_MOCK_ENTITY_URL, no rebuild needed
- * REMOVE FOR GOOD: delete this file, the import + wrapper line in the two
- *                  getAllEntity routes, and the two PILOT_MOCK_ENTITY_* keys
+ * REMOVE FOR GOOD: delete this file, the import + wrapper line in the
+ *                  public mobileApp getAllEntity route, and the two PILOT_MOCK_ENTITY_* keys
  *                  in utils/env.ts. Nothing else references it.
  *
  * Every check below returns the upstream payload untouched, so this add-on can

@@ -6,7 +6,6 @@ import { aiStudioApi } from './aiStudio/aiStudio'
 import { assessmentApi } from './assessment'
 import { assessmentCompetency } from './assessmentCompetency'
 import { attendedContentApi } from './attendent-content'
-import { autoCompletev2 } from './autoCompletev2'
 import { autoEnrollmentApiv2 } from './autoEnrollmentv2'
 import { catalogApi } from './catalog'
 import { ratingServiceApi } from './cbExtRatings'
@@ -24,7 +23,6 @@ import { courseReviewApi } from './courseReview/courseReview'
 import { creatorCertificateTemplate } from './creatorCertificateTemplate'
 import { deptApi } from './departments'
 import { discussionHubApi } from './discussionHub/discussionHub'
-import { entityCompetencyApi } from './entityCompetency'
 import { externalEventsApi } from './event-external'
 import { eventsApi } from './events'
 import { fracApi } from './frac'
@@ -73,7 +71,6 @@ protectedApiV8.use('/certifications', certificationApi)
 protectedApiV8.use('/cohorts', cohortsApi)
 protectedApiV8.use('/concept', conceptGraphApi)
 protectedApiV8.use('/content', contentApi)
-protectedApiV8.use('/entityCompetency', entityCompetencyApi)
 protectedApiV8.use('/profanity', contentValidationApi)
 protectedApiV8.use('/pushNotification', pushNotificationApi)
 protectedApiV8.use('/counter', counterApi)
@@ -107,7 +104,6 @@ protectedApiV8.use('/workallocation', workAllocationApi)
 protectedApiV8.use('/frac', fracApi)
 protectedApiV8.use('/assessment', assessmentApi)
 protectedApiV8.use('/autoEnrollmentv2', autoEnrollmentApiv2)
-protectedApiV8.use('/autoCompletev2', autoCompletev2)
 protectedApiV8.use('/updateProgressv2', updateProgressv2)
 protectedApiV8.use('/updateProgressv3', updateProgressv3)
 protectedApiV8.use('/recommendationEngineV2', recommendationEngineV2)
