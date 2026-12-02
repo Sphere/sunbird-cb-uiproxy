@@ -18,6 +18,7 @@ import {
   verifyMsg91Otp,
 } from '../utils/orgSignupHelpers'
 import { requiredPhoneValidator } from '../utils/orgSignupValidators'
+import { MeghalayaJourney, recordMeghalayaRegistration } from './meghalayaRegistrationData'
 
 /**
  * Meghalaya ANM self-registration (eagle-fusion /meghalaya/register). Same flow as the BNRC ANM
@@ -196,9 +197,25 @@ const meghalayaOrgId = () => (getMeghalayaOrg() || { orgId: '' }).orgId
 
 meghalayaUserCreation.post('/createUser', async (req: Request, res: Response) => {
   const formValues = req.body?.value?.request?.formValues
-  const journey = {
+  const journey: MeghalayaJourney = {
     createAccount: 'failed', isUserMigrated: false, profileUpdate: 'failed', roleAssign: 'failed',
     userAlreadyExists: false, userExistingOrganisation: 'NA',
+  }
+  // tslint:disable-next-line: no-any
+  let trackedForm: { [key: string]: any } = formValues && typeof formValues === 'object' ? formValues : {}
+  /** Responds first, then writes the tracking row (it never throws, so it is not awaited). */
+  const finish = (status: number, message: string, validationFailedReason = '') => {
+    const success = status === 200
+    if (success) {
+      res.status(200).json({ message, status: 'SUCCESS' })
+    } else {
+      respondFailed(res, status, message)
+    }
+    void recordMeghalayaRegistration({
+      form: trackedForm, gender: MEGHALAYA_ANM_GENDER, journey: { ...journey },
+      organisationId: meghalayaOrgId(), organisationName: meghalayaOrgName(),
+      qualification: MEGHALAYA_ANM_QUALIFICATION, registrationSuccess: success, validationFailedReason,
+    })
   }
   try {
     if (!getMeghalayaOrg()) {
@@ -208,9 +225,10 @@ meghalayaUserCreation.post('/createUser', async (req: Request, res: Response) =>
     const { error, value } = meghalayaSchema.validate(formValues || {}, { abortEarly: false })
     if (error) {
       logInfo('Meghalaya: registration rejected by validation', error.message)
-      return respondFailed(res, 400, error.message)
+      return finish(400, error.message, error.message)
     }
     const user = value as MeghalayaUserDetails
+    trackedForm = user
     logInfo('Meghalaya: registration request', JSON.stringify({
       block: user.block, designation: user.designation, district: user.district, facilityCode: user.facilityCode,
       facilityType: user.facilityType, phone: `******${String(user.phone).slice(-4)}`, serviceType: user.serviceType,
@@ -218,7 +236,7 @@ meghalayaUserCreation.post('/createUser', async (req: Request, res: Response) =>
 
     const existing = await getUserDetails(user.phone)
     if (existing.message === 'failed') {
-      return respondFailed(res, 400, ACCESS_DENIED_MESSAGE)
+      return finish(400, ACCESS_DENIED_MESSAGE)
     }
     if (existing.userDetails) {
       const account = existing.userDetails
@@ -235,33 +253,33 @@ meghalayaUserCreation.post('/createUser', async (req: Request, res: Response) =>
         journey.profileUpdate = (await updateMeghalayaProfile(user, account.id)) ? 'success' : 'failed'
         if (!migrated || !roleAssigned) {
           logInfo('Meghalaya: migration failed', JSON.stringify(journey))
-          return respondFailed(res, 400, ACCESS_DENIED_MESSAGE)
+          return finish(400, ACCESS_DENIED_MESSAGE)
         }
       } else {
         // Belongs to another state's org: do not move it silently.
         logInfo('Meghalaya: phone belongs to another organisation', JSON.stringify(journey))
-        return respondFailed(res, 400, ACCESS_DENIED_MESSAGE)
+        return finish(400, ACCESS_DENIED_MESSAGE)
       }
       logInfo('Meghalaya: registration journey', JSON.stringify(journey))
-      return res.status(200).json({ message: userSuccessRegistrationMessage, status: 'SUCCESS' })
+      return finish(200, userSuccessRegistrationMessage)
     }
 
     const created = await createOrgSignupUser(user, 'meghalaya', meghalayaOrgName)
     if (!created || !created.userId) {
       logInfo('Meghalaya: user creation failed', JSON.stringify(journey))
-      return respondFailed(res, 400, ACCESS_DENIED_MESSAGE)
+      return finish(400, ACCESS_DENIED_MESSAGE)
     }
     journey.createAccount = 'success'
     journey.roleAssign = (await assignOrgSignupUserRole(created.userId, user, meghalayaOrgId)) ? 'success' : 'failed'
     journey.profileUpdate = (await updateMeghalayaProfile(user, created.userId)) ? 'success' : 'failed'
     logInfo('Meghalaya: registration journey', JSON.stringify(journey))
     if (journey.roleAssign === 'failed' || journey.profileUpdate === 'failed') {
-      return respondFailed(res, 400, ACCESS_DENIED_MESSAGE)
+      return finish(400, ACCESS_DENIED_MESSAGE)
     }
-    return res.status(200).json({ message: userSuccessRegistrationMessage, status: 'SUCCESS' })
+    return finish(200, userSuccessRegistrationMessage)
   } catch (error) {
     logError('Meghalaya: user creation error', JSON.stringify(error))
-    return respondFailed(res, 400, ACCESS_DENIED_MESSAGE)
+    return finish(400, ACCESS_DENIED_MESSAGE)
   }
 })
 
