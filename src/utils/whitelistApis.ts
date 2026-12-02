@@ -77,11 +77,6 @@ export const API_LIST = {
       // tslint:disable-next-line: object-literal-sort-keys
       ROLE_CHECK: [ROLE.PUBLIC],
     },
-    '/protected/v8/autoCompletev2/getUserDetails': {
-      checksNeeded: [CHECK.ROLE],
-      // tslint:disable-next-line: object-literal-sort-keys
-      ROLE_CHECK: [ROLE.PUBLIC],
-    },
     '/protected/v8/autoEnrollmentv2/user': {
       checksNeeded: [CHECK.ROLE],
       // tslint:disable-next-line: object-literal-sort-keys
@@ -596,36 +591,6 @@ export const API_LIST = {
       ROLE_CHECK: [ROLE.PUBLIC],
     },
     '/protected/v8/admin/userRegistration/bulkUpload': {
-      checksNeeded: [CHECK.ROLE],
-      // tslint:disable-next-line: object-literal-sort-keys
-      ROLE_CHECK: [ROLE.PUBLIC],
-    },
-    '/protected/v8/entityCompetency/addUpdateEntity': {
-      checksNeeded: [CHECK.ROLE],
-      // tslint:disable-next-line: object-literal-sort-keys
-      ROLE_CHECK: [ROLE.PUBLIC],
-    },
-    '/protected/v8/entityCompetency/reviewEntity': {
-      checksNeeded: [CHECK.ROLE],
-      // tslint:disable-next-line: object-literal-sort-keys
-      ROLE_CHECK: [ROLE.PUBLIC],
-    },
-    '/protected/v8/entityCompetency/addEntityRelation': {
-      checksNeeded: [CHECK.ROLE],
-      // tslint:disable-next-line: object-literal-sort-keys
-      ROLE_CHECK: [ROLE.PUBLIC],
-    },
-    '/protected/v8/entityCompetency/getEntityById/:id': {
-      checksNeeded: [CHECK.ROLE],
-      // tslint:disable-next-line: object-literal-sort-keys
-      ROLE_CHECK: [ROLE.PUBLIC],
-    },
-    '/protected/v8/entityCompetency/addEntities': {
-      checksNeeded: [CHECK.ROLE],
-      // tslint:disable-next-line: object-literal-sort-keys
-      ROLE_CHECK: [ROLE.PUBLIC],
-    },
-    '/protected/v8/entityCompetency/getAllEntity': {
       checksNeeded: [CHECK.ROLE],
       // tslint:disable-next-line: object-literal-sort-keys
       ROLE_CHECK: [ROLE.PUBLIC],
@@ -2047,12 +2012,6 @@ export const API_LIST = {
     '/protected/v8/creatorCertificateTemplate/template/add',
     '/protected/v8/discussionHub/categories/:cid/:slug?/:tid?',
     '/protected/v8/discussionHub/topics/recent',
-    '/protected/v8/entityCompetency/addUpdateEntity',
-    '/protected/v8/entityCompetency/addEntityRelation',
-    '/protected/v8/entityCompetency/getEntityById/:id',
-    '/protected/v8/entityCompetency/getAllEntity',
-    '/protected/v8/entityCompetency/addEntities',
-    '/protected/v8/entityCompetency/reviewEntity',
     '/protected/v8/cohorts/:cohortType/:contentId',
     '/protected/v8/content/searchV5',
     '/protected/v8/user/content/like',
@@ -2060,7 +2019,6 @@ export const API_LIST = {
     '/protected/v8/user/telemetry',
     '/protected/v8/scrom/get/:id',
     '/protected/v8/user/progress/:contentId',
-    '/protected/v8/autoCompletev2/getUserDetails',
     '/protected/v8/assessmentCompetency/v1/submitAssessment',
     '/protected/v8/autoEnrollmentv2/user',
     '/protected/v8/notification/getAllUserFeed',

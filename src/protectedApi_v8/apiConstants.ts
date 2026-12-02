@@ -466,14 +466,6 @@ export const API_END_POINTS = {
     getAllDepartment: `${CONSTANTS.SB_EXT_API_BASE_2}/portal/getAllDept`,
     searchDepartment: (friendlyName: string) => `${CONSTANTS.SB_EXT_API_BASE_2}/portal/deptSearch?friendlyName=${friendlyName}`,
 
-    // From entityCompetency.ts
-    addEntities: `${CONSTANTS.ENTITY_API_BASE}/addEntities`,
-    addEntityRelation: `${CONSTANTS.ENTITY_API_BASE}/addEntityRelation`,
-    addUpdateEntity: `${CONSTANTS.ENTITY_API_BASE}/addUpdateEntity`,
-    getAllEntity: `${CONSTANTS.ENTITY_API_BASE}/getAllEntity`,
-    getEntityById: `${CONSTANTS.ENTITY_API_BASE}/getEntityById/`,
-    reviewEntity: `${CONSTANTS.ENTITY_API_BASE}/reviewEntity`,
-
     // From events.ts
     liveEvents: `${CONSTANTS.CONTENT_API_BASE}/live-events`,
 
