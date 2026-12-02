@@ -1796,28 +1796,6 @@ mobileAppApi.get('/getAllUserFeed', async (req, res) => {
     })
   }
 })
-// tslint:disable-next-line: max-line-length
-mobileAppApi.get('/getUnreadUserNotifications', async (req, res) => {
-  try {
-    const serviceResponse = await axios({
-      headers: contentTypeHeader,
-      method: 'GET',
-      url: `${API_END_POINTS.NOTIFICATION_ENGINE}/notifications/notifications/${req.query.userId}`,
-    })
-    res.status(200).json({
-      data: serviceResponse.data,
-      status: 'SUCCESS',
-    })
-  } catch (err) {
-    logInfo(JSON.stringify(err))
-    res.status((err && err.response && err.response.status) || 500).send(
-      (err && err.response && err.response.data) || {
-        error: SERVER_ERROR_MSG,
-      }
-    )
-  }
-})
-
 mobileAppApi.post('/ext-forms/*', async (req, res) => {
   const endpoint = removePrefix(`${PROXY_SLUG_FORMS}`, req.originalUrl)
   logInfo('req.originalUrl ', req.body, endpoint)
