@@ -150,7 +150,8 @@ export async function updateMeghalayaProfile(user: MeghalayaUserDetails, userId:
                 mobile: String(user.phone),
                 phone: String(user.phone),
                 postalAddress: `India, Meghalaya, ${user.district}`,
-                primaryEmail: '',
+                // No primaryEmail: the user service fails the whole update when primaryEmail breaks its schema,
+                // and '' always does (lern UserExtendedProfileSchemaValidator). The form collects no email.
                 regNurseRegMidwifeNumber: 'NA',
                 registrationSource,
                 surname: user.lastName,
@@ -187,7 +188,9 @@ export async function updateMeghalayaProfile(user: MeghalayaUserDetails, userId:
     })
     return true
   } catch (error) {
-    logError('Meghalaya: error while updating the user profile', JSON.stringify(error))
+    // The reason is in the response body; JSON.stringify(error) drops it and dumps the request's auth header.
+    logError('Meghalaya: error while updating the user profile', String(error?.response?.status),
+      JSON.stringify(error?.response?.data))
     return false
   }
 }
@@ -261,6 +264,10 @@ meghalayaUserCreation.post('/createUser', async (req: Request, res: Response) =>
         return finish(400, ACCESS_DENIED_MESSAGE)
       }
       logInfo('Meghalaya: registration journey', JSON.stringify(journey))
+      if (journey.profileUpdate === 'failed') {
+        // Without the profile the account has no posting details, so do not report success.
+        return finish(400, ACCESS_DENIED_MESSAGE)
+      }
       return finish(200, userSuccessRegistrationMessage)
     }
 
