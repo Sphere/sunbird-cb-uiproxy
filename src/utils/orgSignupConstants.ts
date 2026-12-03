@@ -12,7 +12,8 @@ export const API_END_POINTS = {
   msg91ResendOtp: `https://control.msg91.com/api/v5/otp/retry`,
   msg91SendOtp: `https://control.msg91.com/api/v5/otp`,
   msg91VerifyOtp: `https://control.msg91.com/api/v5/otp/verify`,
-  profileUpdate: `${CONSTANTS.HTTPS_HOST}/api/user/private/v1/update`,
+  // Straight to the learner service, like every other flow: Kong has no route for /api/user/private/v1/update (404).
+  profileUpdate: `${CONSTANTS.LEARNER_SERVICE_API_BASE}/private/user/v1/update`,
   userSearch: `${CONSTANTS.LEARNER_SERVICE_API_BASE}/private/user/v1/search`,
 }
 
