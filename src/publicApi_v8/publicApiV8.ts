@@ -19,6 +19,7 @@ import { googleAuth } from './googleSignInRoutes'
 import { homePage } from './home'
 import {maharastraNursingCouncilAuth} from './maharastraNursingCouncilAuth'
 import { maternityFoundationAuth } from './maternityFoundationAuth'
+import { meghalayaUserCreation } from './meghalayaUser'
 import { mobileAppApi } from './mobileAppApi'
 import { mpNHMUserCreation } from './mpNHMUser'
 import { publicCertificateFlinkv2 } from './publicCertifcateFlinkv2'
@@ -92,5 +93,6 @@ publicApiV8.use('/courseRecommendation', courseRecommendation)
 publicApiV8.use('/ratingsSearch', ratingsSearch)
 publicApiV8.use('/upsmfUserCreation', upsmfUserCreation)
 publicApiV8.use('/mpNHMUserCreation', mpNHMUserCreation)
+publicApiV8.use('/meghalayaUserCreation', meghalayaUserCreation)
 publicApiV8.use('/publicReadForm', publicReadForm)
 publicApiV8.use('/adminUserManage', adminUserManage)

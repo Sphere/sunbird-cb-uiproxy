@@ -44,6 +44,12 @@ interface UserDetails {
     firstName: string
     facultyType?: string
     facilityName?: string
+    // 'Others' when a staff nurse typed a facility that isn't in the list (facilityName holds it)
+    facilityNameOthers?: string
+    // Bihar Staff Nurses: the facility type chosen on the form (SH, SDH, RH, CHC, PHC, APHC)
+    facilityType?: string
+    // Bihar Staff Nurses: posted at district level (Sadar/Sub Divisional hospital) or block level
+    postingLevel?: string
     hrmsId: string
     instituteName?: string
     instituteType?: string
@@ -66,7 +72,7 @@ const shortHands = {
     staffNurses: 'Staff Nurses',
 }
 const healthBihar = 'State Health Society Bihar'
-const serviceSchemaJoi = Joi.object({
+export const serviceSchemaJoi = Joi.object({
     block: Joi.string()
         .when('roleForInService', {
             is: shortHands.cho,
@@ -194,6 +200,12 @@ const serviceSchemaJoi = Joi.object({
         otherwise: Joi.string().allow('', null).optional(),
         then: Joi.string().required(),
     }).allow('', null).optional(),
+
+    facilityNameOthers: Joi.string().valid('Others').allow('', null).optional(),
+
+    facilityType: Joi.string().valid('SH', 'SDH', 'RH', 'CHC', 'PHC', 'APHC').allow('', null).optional(),
+
+    postingLevel: Joi.string().valid('District', 'Block').allow('', null).optional(),
 
     nin: Joi.string().when('roleForInService', {
         is: shortHands.cho,
@@ -700,6 +712,8 @@ const userProfileUpdate = async (user: UserDetails, userId: string) => {
                                 designation: getDetailsAsPerRole(user).designation,
                                 doj: '',
                                 facilityName: '',
+                                facilityNameOthers: '',
+                                facilityType: '',
                                 facultyType: '',
                                 hrmsId: '',
                                 instituteName: '',
@@ -708,6 +722,7 @@ const userProfileUpdate = async (user: UserDetails, userId: string) => {
                                 nameOther: '',
                                 nin: user.nin || '',
                                 orgType: 'Government',
+                                postingLevel: '',
                                 privateFacilityType: '',
                                 profession: 'Nurse',
                                 professionOtherSpecify: '',
@@ -765,6 +780,8 @@ const userProfileUpdate = async (user: UserDetails, userId: string) => {
                                     designation: getDetailsAsPerRole(user).designation,
                                     doj: '',
                                     facilityName: '',
+                                    facilityNameOthers: '',
+                                    facilityType: '',
                                     facultyType: '',
                                     hrmsId: user.hrmsId,
                                     instituteName: user.instituteName,
@@ -774,6 +791,7 @@ const userProfileUpdate = async (user: UserDetails, userId: string) => {
                                     nameOther: '',
                                     nin: user.nin || '',
                                     orgType: 'Government',
+                                    postingLevel: '',
                                     privateFacilityType: '',
                                     profession: 'Student',
                                     professionOtherSpecify: '',
@@ -830,6 +848,8 @@ const userProfileUpdate = async (user: UserDetails, userId: string) => {
                                     designation: 'ANM-Faculty-Bihar',
                                     doj: '',
                                     facilityName: '',
+                                    facilityNameOthers: '',
+                                    facilityType: '',
                                     facultyType: user.facultyType,
                                     hrmsId: user.hrmsId,
                                     instituteName: user.instituteName,
@@ -838,6 +858,7 @@ const userProfileUpdate = async (user: UserDetails, userId: string) => {
                                     nameOther: '',
                                     nin: user.nin || '',
                                     orgType: 'Government',
+                                    postingLevel: '',
                                     privateFacilityType: '',
                                     profession: 'Faculty',
                                     professionOtherSpecify: '',
@@ -896,6 +917,8 @@ const userProfileUpdate = async (user: UserDetails, userId: string) => {
                                     designation: getDetailsAsPerRole(user).designation,
                                     doj: '',
                                     facilityName: user.facilityName || '',
+                                    facilityNameOthers: user.facilityNameOthers || '',
+                                    facilityType: user.facilityType || '',
                                     facultyType: '',
                                     hrmsId: user.hrmsId,
                                     instituteName: '',
@@ -904,6 +927,7 @@ const userProfileUpdate = async (user: UserDetails, userId: string) => {
                                     nameOther: '',
                                     nin: user.nin || '',
                                     orgType: 'Government',
+                                    postingLevel: user.postingLevel || '',
                                     privateFacilityType: user.privateFacilityType || '',
                                     profession: 'Nurse',
                                     professionOtherSpecify: '',
@@ -934,6 +958,39 @@ const userProfileUpdate = async (user: UserDetails, userId: string) => {
         return false
     }
 }
+// Columns of bnrc_registration_data_prod that DevOps adds after a release (posting_level for
+// 6.0.6, facility_type for 6.0.7). Each is written only once it exists: naming a missing column would
+// fail EVERY insert. Checked when the server starts and every 10 minutes until all are present, so a
+// column is used as soon as it is added -- no redeploy.
+const OPTIONAL_COLUMNS = ['posting_level', 'facility_type']
+let optionalColumns: string[] = []
+let optionalColumnsCheckedAt = 0
+const OPTIONAL_COLUMNS_RECHECK_MS = 10 * 60 * 1000
+const getOptionalColumns = async (): Promise<string[]> => {
+    if (optionalColumns.length === OPTIONAL_COLUMNS.length
+        || Date.now() - optionalColumnsCheckedAt < OPTIONAL_COLUMNS_RECHECK_MS) {
+        return optionalColumns
+    }
+    optionalColumnsCheckedAt = Date.now()
+    try {
+        const result = await pgPool.query(
+            `SELECT column_name FROM information_schema.columns
+             WHERE table_name = 'bnrc_registration_data_prod' AND column_name = ANY($1)`,
+            [OPTIONAL_COLUMNS]
+        )
+        // tslint:disable-next-line: no-any
+        const present = (result.rows || []).map((row: any) => row.column_name)
+        optionalColumns = OPTIONAL_COLUMNS.filter((column) => present.includes(column))
+        const missing = OPTIONAL_COLUMNS.filter((column) => !present.includes(column))
+        if (missing.length) {
+            logInfo(`bnrc_registration_data_prod is missing ${missing.join(', ')}; those values are kept on the profile only`)
+        }
+    } catch (error) {
+        logError('Could not check the optional bnrc_registration_data_prod columns', JSON.stringify(error))
+    }
+    return optionalColumns
+}
+
 const updateUserStatusInDatabase = async (userDetails: UserDetails, userJourneyStatus) => {
     const userDetailedStructure = {
         block: userDetails.block || '',
@@ -944,6 +1001,7 @@ const updateUserStatusInDatabase = async (userDetails: UserDetails, userJourneyS
         district: userDetails.district || '',
         email: userDetails.email || '',
         facilityName: userDetails.facilityName || '',
+        facilityType: userDetails.facilityType || '',
         facultyType: userDetails.facultyType || '',
         firstName: userDetails.firstName || '',
         hrmsId: userDetails.hrmsId || '',
@@ -954,6 +1012,7 @@ const updateUserStatusInDatabase = async (userDetails: UserDetails, userJourneyS
         organisationId: getDetailsAsPerRole(userDetails).orgId || '',
         organisationName: getDetailsAsPerRole(userDetails).orgName || '',
         phone: userDetails.phone || '',
+        postingLevel: userDetails.postingLevel || '',
         privateFacilityType: userDetails.privateFacilityType || '',
         publicFacilityType: userDetails.publicFacilityType || '',
         registrationSource: 'Self Registration',
@@ -1030,6 +1089,22 @@ const updateUserStatusInDatabase = async (userDetails: UserDetails, userJourneyS
             new Date(), // etl_updated_at - PostgreSQL will convert to timestamp with timezone
         ]
 
+        // posting_level / facility_type are written only once each column exists (see getOptionalColumns).
+        let insertQuery = pgQuery
+        const extraColumns = await getOptionalColumns()
+        if (extraColumns.length) {
+            const extraValues = {
+                facility_type: userFinalStatus.facilityType || '',
+                posting_level: userFinalStatus.postingLevel || '',
+            }
+            extraColumns.forEach((column) => pgParams.push(extraValues[column]))
+            const placeholders = extraColumns.map((_column, i) => `$${36 + i}`).join(', ')
+            insertQuery = pgQuery
+                .replace('validation_status_failed_reason, etl_updated_at',
+                    `validation_status_failed_reason, etl_updated_at, ${extraColumns.join(', ')}`)
+                .replace('$34, $35)', `$34, $35, ${placeholders})`)
+        }
+
         try {
             const maxRetries = 2
             let retryCount = 0
@@ -1037,7 +1112,7 @@ const updateUserStatusInDatabase = async (userDetails: UserDetails, userJourneyS
             while (retryCount < maxRetries) {
                 try {
                     logInfo(`PostgreSQL insert attempt ${retryCount + 1}/${maxRetries}`, uniqueId)
-                    await pgPool.query(pgQuery, pgParams)
+                    await pgPool.query(insertQuery, pgParams)
                     logInfo('PostgreSQL insert successful for BNRC registration>>>>', uniqueId)
                     break
                 } catch (queryError) {
