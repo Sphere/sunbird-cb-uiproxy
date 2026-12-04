@@ -33,12 +33,16 @@ export const meghalayaUserCreation = express.Router()
 export interface MeghalayaUserDetails {
   appointedBy: string
   block: string
+  /** 'Others' when the block was typed, not picked from the state list ('' otherwise). */
+  blockOthers: OthersFlag
   designation: 'ANM_MEGHALAYA'
   district: string
   dob: string
   facilityCode: string
   facilityName: string
+  facilityNameOthers: OthersFlag
   facilityType: string
+  facilityTypeOthers: OthersFlag
   firstName: string
   lastName: string
   phone: number
@@ -61,6 +65,14 @@ const NAME = Joi.string().trim().pattern(/^[A-Za-z][A-Za-z\s.']*$/).max(60)
 const PLACE = Joi.string().trim().pattern(/^[A-Za-z0-9][A-Za-z0-9 ,.()/'&+-]*$/).max(120)
 const MIN_AGE = 18
 const MAX_AGE = 70
+
+/**
+ * blockOthers / facilityTypeOthers / facilityNameOthers: 'Others' when the learner typed the value because it
+ * is not in the state list (same flag as the MP and BNRC forms; the typed value is in the field itself).
+ * Optional and '' by default, so a form page loaded before this release still registers.
+ */
+export type OthersFlag = 'Others' | ''
+const OTHERS_FLAG = Joi.string().valid('Others', '').default('')
 
 /** Age in whole years for a DD/MM/YYYY date (the format profiles store), or NaN when it is not a real date. */
 export function ageFromDob(dob: string, today = new Date()) {
@@ -95,6 +107,7 @@ export const meghalayaSchema = Joi.object({
     then: PLACE.required().messages({ [REQUIRED]: 'Appointed by is required for contractual staff' }),
   }),
   block: PLACE.required().messages({ [REQUIRED]: 'Block is required' }),
+  blockOthers: OTHERS_FLAG,
   // Removed from the form. Accepted and dropped so a page loaded before the release still registers.
   deployedFrom: Joi.any().strip(),
   // The ANM form has no designation field; it always sends this one.
@@ -104,7 +117,9 @@ export const meghalayaSchema = Joi.object({
   /** HFR facility id (e.g. IN1710000677); '' when the facility was typed. */
   facilityCode: Joi.string().trim().pattern(/^IN\d{10}$/).allow('').default(''),
   facilityName: PLACE.required().messages({ [REQUIRED]: 'Facility name is required' }),
+  facilityNameOthers: OTHERS_FLAG,
   facilityType: PLACE.required().messages({ [REQUIRED]: 'Facility type is required' }),
+  facilityTypeOthers: OTHERS_FLAG,
   firstName: NAME.required().messages({ [REQUIRED]: 'First name is required' }),
   gender: Joi.any().strip(), // removed from the form; stored as MEGHALAYA_ANM_GENDER
   lastName: NAME.required().messages({ [REQUIRED]: 'Last name is required', 'string.empty': 'Last name is required' }),
@@ -159,12 +174,15 @@ export async function updateMeghalayaProfile(user: MeghalayaUserDetails, userId:
               professionalDetails: [{
                 appointedBy: user.appointedBy,
                 block: user.block,
+                blockOthers: user.blockOthers || '',
                 completePostalAddress: '',
                 designation: user.designation,
                 doj: '',
                 facilityCode: user.facilityCode,
                 facilityName: user.facilityName,
+                facilityNameOthers: user.facilityNameOthers || '',
                 facilityType: user.facilityType,
+                facilityTypeOthers: user.facilityTypeOthers || '',
                 name: org ? org.orgName : '',
                 nameOther: '',
                 orgType: 'Government',

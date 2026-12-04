@@ -91,3 +91,59 @@ describe("Meghalaya registration tracking write", () => {
     assert.strictEqual(written, false);
   });
 });
+
+describe("Meghalaya 'Others' flags", () => {
+  const {
+    OPTIONAL_COLUMNS,
+    buildInsertQuery,
+    optionalColumnValues,
+  } = require("../src/publicApi_v8/meghalayaRegistrationData.ts");
+  const { meghalayaSchema } = require("../src/publicApi_v8/meghalayaUser.ts");
+  const typed = {
+    ...form,
+    block: "New Block",
+    blockOthers: "Others",
+    facilityCode: "",
+    facilityName: "UPHC Nongpoh",
+    facilityNameOthers: "Others",
+    facilityType: "Urban PHC",
+    facilityTypeOthers: "Others",
+  };
+
+  it("inserts only the base 31 columns until the optional ones exist", () => {
+    const query = buildInsertQuery([]);
+    assert.ok(!/block_others/.test(query));
+    assert.ok(query.includes("$31)"));
+  });
+
+  it("appends the optional columns and their placeholders once they exist", () => {
+    const query = buildInsertQuery(OPTIONAL_COLUMNS);
+    assert.ok(query.includes("etl_updated_at, block_others, facility_type_others, facility_name_others)"));
+    assert.ok(query.includes("$31, $32, $33, $34)"));
+  });
+
+  it("takes each optional value from its form field, in column order", () => {
+    assert.deepStrictEqual(optionalColumnValues({ form: typed }, OPTIONAL_COLUMNS), ["Others", "Others", "Others"]);
+    assert.deepStrictEqual(optionalColumnValues({ form }, ["facility_name_others"]), [""]);
+  });
+
+  it("accepts typed values with the flags and a blank facility code", () => {
+    const { error, value } = meghalayaSchema.validate(typed);
+    assert.strictEqual(error, undefined);
+    assert.strictEqual(value.blockOthers, "Others");
+    assert.strictEqual(value.facilityCode, "");
+  });
+
+  it("defaults the flags to '' for a form page loaded before this release", () => {
+    const { error, value } = meghalayaSchema.validate(form);
+    assert.strictEqual(error, undefined);
+    assert.strictEqual(value.blockOthers, "");
+    assert.strictEqual(value.facilityTypeOthers, "");
+    assert.strictEqual(value.facilityNameOthers, "");
+  });
+
+  it("rejects any flag value other than 'Others' or ''", () => {
+    const { error } = meghalayaSchema.validate({ ...form, blockOthers: "yes" });
+    assert.ok(error && /blockOthers/.test(error.message));
+  });
+});
