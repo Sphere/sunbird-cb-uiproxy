@@ -240,7 +240,8 @@ export async function migrateOrgSignupUser<T extends { role: string; district?: 
         forceMigration: true,
         notifyMigration: false,
         softDeleteOldOrg: true,
-        userId: userDetails.userId,
+        // `id`, as BNRC/MP/UPSMF send: cb-ext rejects the move (400) when userId is empty.
+        userId: userDetails.id,
       },
     }
     const migrateUserResponse = await axios({
