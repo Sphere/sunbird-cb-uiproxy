@@ -199,53 +199,27 @@ export async function verifyMsg91Otp(phone: string, otp: string) {
   })
 }
 
-// sonar-cleanup: extracted from upsmfUser.ts's migrateUserToUpsmf /
-// mpNHMUser.ts's migrateUserToMp / bnrcUser.ts's migrateUserToBnrc (CHANGE 30).
-// getOrgName/getDesignation resolve per this org's own role-mapping (each
-// lives in a separate, genuinely different util/local object); stateLabel
-// carries the one other real difference in the happy path — the
-// postal-address state literal baked into each org's original code
-// ('Uttar Pradesh' / '' / 'Bihar'); orgLabel reproduces each org's distinct
-// catch-block log message ('Error while migrating user to UPSMF org' / '...
-// to MP org' / '...to BNRC org') verbatim.
 /**
- * Migrates a user's org during org-signup, then updates their professional
- * details and postal address to reflect the new org.
- * @param userDetails the existing user record returned from the earlier user-exists lookup
- * @param userFormDetails the submitted registration form data
- * @param getOrgName resolves the Sunbird channel name from userFormDetails, per this org's role mapping
- * @param getDesignation resolves the designation string from userFormDetails.role, per this org's role mapping
- * @param stateLabel the postal-address state text for this org (empty string if none)
- * @param orgLabel org name used in the "Error while migrating user to &lt;org&gt; org" log message
+ * Moves an existing user into another org (cb-ext `user/v1/migrate`). Only moves: it does not touch the profile,
+ * so a failed move leaves the account exactly as it was. The caller fills the profile once this returns true.
+ * Used by the Meghalaya flow; BNRC / MP / UPSMF keep their own copies.
+ * @param userId the Sunbird user id (`id` from the user-search result; it has no `userId` field)
+ * @param channel the target org's channel name
+ * @param orgLabel org name used in the "Error while migrating user to <org> org" log message
+ * @returns true only when cb-ext answers `success`
  */
-interface MigratingUserProfileDetails {
-  profileReq: {
-    professionalDetails: Array<{ designation?: string }>
-    personalDetails: { postalAddress?: string }
-  }
-}
-
-export async function migrateOrgSignupUser<T extends { role: string; district?: string }>(
-  userDetails: { userId: string; id: string; profileDetails: MigratingUserProfileDetails },
-  userFormDetails: T,
-  getOrgName: (userFormDetails: T) => string,
-  getDesignation: (role: string) => string,
-  stateLabel: string,
-  orgLabel: string
-) {
+export async function migrateOrgSignupUser(userId: string, channel: string, orgLabel: string): Promise<boolean> {
   try {
-    const migrateUserData = {
-      request: {
-        channel: getOrgName(userFormDetails),
-        forceMigration: true,
-        notifyMigration: false,
-        softDeleteOldOrg: true,
-        // `id`, as BNRC/MP/UPSMF send: cb-ext rejects the move (400) when userId is empty.
-        userId: userDetails.id,
-      },
-    }
     const migrateUserResponse = await axios({
-      data: migrateUserData,
+      data: {
+        request: {
+          channel,
+          forceMigration: true,
+          notifyMigration: false,
+          softDeleteOldOrg: true,
+          userId,
+        },
+      },
       headers: {
         'X-Authenticated-User-Token': '',
         authorization: CONSTANTS.SB_API_KEY,
@@ -253,30 +227,16 @@ export async function migrateOrgSignupUser<T extends { role: string; district?: 
       method: 'PATCH',
       url: API_END_POINTS.migrateUser,
     })
-    const userProfileDetails = userDetails.profileDetails
-    const updatedProfessionalDetails = { ...userProfileDetails.profileReq.professionalDetails[0], ...userFormDetails }
-    userProfileDetails.profileReq.professionalDetails[0] = updatedProfessionalDetails
-    userProfileDetails.profileReq.personalDetails.postalAddress = `India, ${stateLabel}, ${userFormDetails.district}`
-    userProfileDetails.profileReq.professionalDetails[0].designation = getDesignation(userFormDetails.role)
-    const userProfileUpdateBody = {
-      request: {
-        profileDetails: userProfileDetails,
-        userId: userDetails.id,
-      },
-    }
-    await axios({
-      data: userProfileUpdateBody,
-      headers: {
-        authorization: CONSTANTS.SB_API_KEY,
-      },
-      method: 'PATCH',
-      url: API_END_POINTS.profileUpdate,
-    })
-    if (migrateUserResponse.data.result.response == 'success') {
+    const response = migrateUserResponse?.data?.result?.response
+    if (String(response).toLowerCase() === 'success') {
       return true
     }
+    logError(`Migration to ${orgLabel} org not confirmed`, JSON.stringify(migrateUserResponse?.data))
+    return false
   } catch (error) {
-    logError(`Error while migrating user to ${orgLabel} org`, JSON.stringify(error))
+    // The reason is in the response body; JSON.stringify(error) drops it and dumps the request's auth header.
+    logError(`Error while migrating user to ${orgLabel} org`, String(error?.response?.status),
+      JSON.stringify(error?.response?.data))
     return false
   }
 }
