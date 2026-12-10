@@ -267,13 +267,18 @@ meghalayaUserCreation.post('/createUser', async (req: Request, res: Response) =>
         // Already in Meghalaya: refresh the posting details.
         journey.profileUpdate = (await updateMeghalayaProfile(user, account.id)) ? 'success' : 'failed'
       } else if (MIGRATABLE_ORGS.includes(account.rootOrgName)) {
-        const migrated = await migrateOrgSignupUser(account, user, meghalayaOrgName, () => user.designation, 'Meghalaya', 'Meghalaya')
+        journey.isUserMigrated = await migrateOrgSignupUser(account.id, meghalayaOrgName(), 'Meghalaya')
+        if (!journey.isUserMigrated) {
+          // The account is still in its old org: leave its role and profile untouched.
+          logInfo('Meghalaya: migration failed', JSON.stringify(journey))
+          return finish(400, ACCESS_DENIED_MESSAGE)
+        }
+        // Moved: the account is now a Meghalaya account, so give it the role and the Meghalaya profile.
         const roleAssigned = await assignOrgSignupUserRole(account.id, user, meghalayaOrgId)
-        journey.isUserMigrated = !!migrated
         journey.roleAssign = roleAssigned ? 'success' : 'failed'
         journey.profileUpdate = (await updateMeghalayaProfile(user, account.id)) ? 'success' : 'failed'
-        if (!migrated || !roleAssigned) {
-          logInfo('Meghalaya: migration failed', JSON.stringify(journey))
+        if (!roleAssigned) {
+          logInfo('Meghalaya: role assignment failed after migration', JSON.stringify(journey))
           return finish(400, ACCESS_DENIED_MESSAGE)
         }
       } else {
