@@ -56,6 +56,18 @@ const ACCESS_DENIED_MESSAGE = 'Access denied! Please contact admin at help.eksha
 const NOT_CONFIGURED_MESSAGE = 'Meghalaya registration is not open yet. Please try again later.'
 /** Existing accounts in these orgs may be moved into the Meghalaya org on registration. */
 const MIGRATABLE_ORGS = ['aastrika', 'SPhere Team 1']
+/**
+ * TNAI (Trained Nurses' Association of India) members may also register. The org name is written two ways
+ * in this repo ("THE TRAINED NURSES ASSOCIATION OF INDIA (TNAI)" / "TRAINED NURSES' ASSOCIATION OF INDIA (TNAI)"),
+ * so match on the "(TNAI)" tag rather than one exact spelling.
+ */
+const TNAI_ORG = /\(TNAI\)\s*$/i
+
+/** True when an existing account in this root org may be moved into the Meghalaya org. */
+export function isMigratableOrg(rootOrgName: string) {
+  const name = String(rootOrgName || '').trim()
+  return MIGRATABLE_ORGS.includes(name) || TNAI_ORG.test(name)
+}
 /** Every Meghalaya ANM is female and ANM-qualified, so the form no longer asks; the profile stores these. */
 export const MEGHALAYA_ANM_GENDER = 'Female'
 export const MEGHALAYA_ANM_QUALIFICATION = 'ANM'
@@ -266,7 +278,7 @@ meghalayaUserCreation.post('/createUser', async (req: Request, res: Response) =>
       if (account.rootOrgName === meghalayaOrgName()) {
         // Already in Meghalaya: refresh the posting details.
         journey.profileUpdate = (await updateMeghalayaProfile(user, account.id)) ? 'success' : 'failed'
-      } else if (MIGRATABLE_ORGS.includes(account.rootOrgName)) {
+      } else if (isMigratableOrg(account.rootOrgName)) {
         journey.isUserMigrated = await migrateOrgSignupUser(account.id, meghalayaOrgName(), 'Meghalaya')
         if (!journey.isUserMigrated) {
           // The account is still in its old org: leave its role and profile untouched.
