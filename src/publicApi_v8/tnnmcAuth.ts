@@ -5,6 +5,7 @@ import crypto from 'crypto'
 import express, { Response } from 'express'
 import jwt_decode from 'jwt-decode'
 import _ from 'lodash'
+import { cleanRegNumber } from './adapters/registrationNumber'
 import qs from 'querystring'
 import { axiosRequestConfig } from '../configs/request.config'
 import { CONSTANTS } from '../utils/env'
@@ -179,7 +180,7 @@ tnnmcAuth.post('/login', async (req: any, res: Response) => {
                                     phone: tnnmcUserPhone,
                                     firstname: firstName,
                                     surname: lastName,
-                                    regNurseRegMidwifeNumber: tnnmcUserData.tnncno,
+                                    regNurseRegMidwifeNumber: cleanRegNumber(tnnmcUserData.tnncno),
                                     gender: tnnmcUserData.gender,
                                     postalAddress: 'India,Tamil Nadu,Chennai',
                                     dob: "01/01/2000"

@@ -8,6 +8,7 @@ import { CONSTANTS } from '../utils/env'
 import { logError } from '../utils/logger'
 import { logInfo } from '../utils/logger'
 import { getDetailsAsPerRole, validRootOrgs } from '../utils/mpUtils'
+import { cleanRegNumber } from './adapters/registrationNumber'
 import { API_END_POINTS } from './apiConstants'
 const pgPool = new (require('pg')).Pool({
     connectionTimeoutMillis: 10000,  // 10 seconds to establish connection
@@ -735,7 +736,7 @@ const userProfileUpdate = async (user: UserDetails, userId: string) => {
                                 knownLanguages: [],
                                 mobile: JSON.stringify(user.phone),
                                 postalAddress: `India, Madhya Pradesh, ${user.district}`,
-                                regNurseRegMidwifeNumber: user?.regNurseRegMidwifeNumber || 'NA',
+                                regNurseRegMidwifeNumber: cleanRegNumber(user?.regNurseRegMidwifeNumber) || 'NA',
                                 registrationSource,
                                 surname: user.lastName || user.firstName,
                             },
@@ -799,7 +800,7 @@ const userProfileUpdate = async (user: UserDetails, userId: string) => {
                                 knownLanguages: [],
                                 mobile: JSON.stringify(user.phone),
                                 postalAddress: `India, Madhya Pradesh, ${user.district}`,
-                                regNurseRegMidwifeNumber: user?.regNurseRegMidwifeNumber || 'NA',
+                                regNurseRegMidwifeNumber: cleanRegNumber(user?.regNurseRegMidwifeNumber) || 'NA',
                                 registrationSource,
                                 surname: user.lastName || user.firstName,
 
@@ -864,7 +865,7 @@ const userProfileUpdate = async (user: UserDetails, userId: string) => {
                                 knownLanguages: [],
                                 mobile: JSON.stringify(user.phone),
                                 postalAddress: `India, Madhya Pradesh, ${user.district}`,
-                                regNurseRegMidwifeNumber: user?.regNurseRegMidwifeNumber || 'NA',
+                                regNurseRegMidwifeNumber: cleanRegNumber(user?.regNurseRegMidwifeNumber) || 'NA',
                                 registrationSource,
                                 surname: user.lastName || user.firstName,
                             },

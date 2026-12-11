@@ -5,6 +5,7 @@ import crypto from 'crypto'
 import express, { Response } from 'express'
 import jwt_decode from 'jwt-decode'
 import _ from 'lodash'
+import { cleanRegNumber } from './adapters/registrationNumber'
 import qs from 'querystring'
 import { axiosRequestConfig } from '../configs/request.config'
 import { CONSTANTS } from '../utils/env'
@@ -257,7 +258,7 @@ const userProfileUpdate = async (axiosRequestConfig, userId, tnnmcUserData) => {
                                 mobile: tnnmcUserData.mobile,
                                 firstname: firstName,
                                 surname: lastName,
-                                regNurseRegMidwifeNumber: tnnmcUserData.tnncno.toString(),
+                                regNurseRegMidwifeNumber: cleanRegNumber(tnnmcUserData.tnncno),
                                 postalAddress: 'India,Tamil Nadu,Chennai',
                                 dob: tnnmcUserData.dob || "01/01/2000",
                             },

@@ -1,6 +1,7 @@
 
 import axios from 'axios'
 import { axiosRequestConfig } from '../../configs/request.config'
+import { cleanRegNumber } from '../../publicApi_v8/adapters/registrationNumber'
 import { CONSTANTS } from '../../utils/env'
 import { logInfo } from '../../utils/logger'
 import { API_END_POINTS } from '../apiConstants'
@@ -43,7 +44,7 @@ export const bulkExtendedMethod = async (
                     dob: request.dob,
                     firstname: request.first_name,
                     postalAddress: request.postalAddress,
-                    regNurseRegMidwifeNumber: request.RN_Number,
+                    regNurseRegMidwifeNumber: cleanRegNumber(request.RN_Number),
                     surname: request.last_name,
                     tncAccepted: false,
                 },

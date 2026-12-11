@@ -17,10 +17,11 @@ import { assessmentCreator } from '../utils/assessmentSubmitHelper'
 import { CONSTANTS } from '../utils/env'
 import { jumbler } from '../utils/jumbler'
 import { logError, logInfo } from '../utils/logger'
-import { svgSize, toSvgMarkup } from './adapters/certificateSvg'
 import { appendPilotMockEntity } from '../utils/pilotMockEntity'
 import { requestValidator } from '../utils/requestValidator'
+import { svgSize, toSvgMarkup } from './adapters/certificateSvg'
 import { adaptCourseHierarchyResponse } from './adapters/courseHierarchyAdapter'
+import { cleanRegNumber } from './adapters/registrationNumber'
 import {
   adaptUserReadResponse,
   adaptUserSearchResponse,
@@ -722,6 +723,11 @@ mobileAppApi.patch('/updateUserProfile', async (req, res) => {
       // tslint:disable-next-line: max-line-length
       if (req.body.request.profileDetails.personalDetails) {
         delete req.body.request.profileDetails.personalDetails
+      }
+      // A TAB in this number breaks certificate signing for everyone queued behind it
+      const personalDetailsReq = req.body.request.profileDetails.profileReq.personalDetails
+      if (personalDetailsReq && personalDetailsReq.regNurseRegMidwifeNumber) {
+        personalDetailsReq.regNurseRegMidwifeNumber = cleanRegNumber(personalDetailsReq.regNurseRegMidwifeNumber)
       }
       if (
         req.body.request.profileDetails.profileReq.personalDetails &&

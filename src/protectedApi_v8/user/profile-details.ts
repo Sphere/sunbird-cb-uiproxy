@@ -13,6 +13,7 @@ import {
   axiosRequestConfigLong,
   axiosRequestConfigVeryLong,
 } from '../../configs/request.config'
+import { cleanRegNumber } from '../../publicApi_v8/adapters/registrationNumber'
 import { encryptData } from '../../utils/emailHashPasswordGenerator'
 import { CONSTANTS } from '../../utils/env'
 import { logError, logInfo } from '../../utils/logger'
@@ -424,6 +425,11 @@ profileDeatailsApi.patch('/updateUser', async (req, res) => {
     // tslint:disable-next-line: max-line-length
     if (req.body.request.profileDetails.personalDetails) {
       delete req.body.request.profileDetails.personalDetails
+    }
+    // A TAB in this number breaks certificate signing for everyone queued behind it
+    const personalDetailsReq = req.body.request.profileDetails.profileReq.personalDetails
+    if (personalDetailsReq && personalDetailsReq.regNurseRegMidwifeNumber) {
+      personalDetailsReq.regNurseRegMidwifeNumber = cleanRegNumber(personalDetailsReq.regNurseRegMidwifeNumber)
     }
     if (
       req.body.request.profileDetails.profileReq.personalDetails &&

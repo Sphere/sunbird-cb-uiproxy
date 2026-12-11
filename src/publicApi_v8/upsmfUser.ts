@@ -33,6 +33,7 @@ pgPool.on('remove', () => {
 })
 
 import { getDetailsAsPerRole, validRootOrgs } from '../utils/upsmfUtils'
+import { cleanRegNumber } from './adapters/registrationNumber'
 import { API_END_POINTS } from './apiConstants'
 export const upsmfUserCreation = express.Router()
 const dayjs = require('dayjs')
@@ -753,7 +754,7 @@ const userProfileUpdate = async (user: UserDetails, userId: string) => {
                                 knownLanguages: [],
                                 mobile: JSON.stringify(user.phone),
                                 postalAddress: `India, Uttar Pradesh, ${user.district}`,
-                                regNurseRegMidwifeNumber: user?.regNurseRegMidwifeNumber || 'NA',
+                                regNurseRegMidwifeNumber: cleanRegNumber(user?.regNurseRegMidwifeNumber) || 'NA',
                                 registrationSource,
                                 surname: user.lastName || user.firstName,
                             },
@@ -816,7 +817,7 @@ const userProfileUpdate = async (user: UserDetails, userId: string) => {
                                 knownLanguages: [],
                                 mobile: JSON.stringify(user.phone),
                                 postalAddress: `India, Uttar Pradesh, ${user.district}`,
-                                regNurseRegMidwifeNumber: user?.regNurseRegMidwifeNumber || 'NA',
+                                regNurseRegMidwifeNumber: cleanRegNumber(user?.regNurseRegMidwifeNumber) || 'NA',
                                 registrationSource,
                                 surname: user.lastName || user.firstName,
 
@@ -880,7 +881,7 @@ const userProfileUpdate = async (user: UserDetails, userId: string) => {
                                 knownLanguages: [],
                                 mobile: JSON.stringify(user.phone),
                                 postalAddress: `India, Uttar Pradesh, ${user.district}`,
-                                regNurseRegMidwifeNumber: user?.regNurseRegMidwifeNumber || 'NA',
+                                regNurseRegMidwifeNumber: cleanRegNumber(user?.regNurseRegMidwifeNumber) || 'NA',
                                 registrationSource,
                                 surname: user.lastName || user.firstName,
                             },

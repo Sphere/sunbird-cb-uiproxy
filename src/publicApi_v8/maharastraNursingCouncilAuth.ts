@@ -5,6 +5,7 @@ import express, { Response } from 'express'
 import jwt from 'jsonwebtoken'
 import jwt_decode from 'jwt-decode'
 import _ from 'lodash'
+import { cleanRegNumber } from './adapters/registrationNumber'
 import qs from 'querystring'
 import { axiosRequestConfig } from '../configs/request.config'
 import { CONSTANTS } from '../utils/env'
@@ -161,7 +162,7 @@ maharastraNursingCouncilAuth.post('/login', async (req: any, res: Response) => {
             name: `${firstName || ''} ${lastName || ''}`.trim(),
             email,
             mobile: phone || '',
-            rmnumber: rmNumber || '',
+            rmnumber: cleanRegNumber(rmNumber || ''),
             designation: designation || '',
             uuid: uuid || '',
             dob: '',
@@ -342,7 +343,7 @@ const userProfileUpdate = async (axiosRequestConfig, userId, mncUserData, existi
         ...(mncUserData.mobile && { phone: mncUserData.mobile, mobile: mncUserData.mobile }),
         ...(firstName && { firstname: firstName }),
         ...(lastName && { surname: lastName }),
-        ...(mncUserData.rmnumber && { regNurseRegMidwifeNumber: mncUserData.rmnumber.toString() }),
+        ...(mncUserData.rmnumber && { regNurseRegMidwifeNumber: mncUserData.rmnumber }),
         postalAddress: existingPersonalDetails.postalAddress || 'India,Maharashtra,Mumbai City',
         dob: existingPersonalDetails.dob || mncUserData.dob || '01/01/2000',
     }
