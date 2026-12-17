@@ -16,6 +16,14 @@ const tokenClaims = (req: any): any => {
     return (grant && grant.access_token && grant.access_token.content) || {}
 }
 
+/** The signed-in user's name as the token states it, in any script. Never taken from the caller. */
+// tslint:disable-next-line: no-any
+const displayName = (req: any): string => {
+    const claims = tokenClaims(req)
+    const fullName = [claims.given_name, claims.family_name].filter(Boolean).join(' ')
+    return String(claims.name || fullName || '').trim()
+}
+
 /**
  * The person the AI service records as the creator of whatever a request produces, as a
  * stable id — what the service groups the usage report by and filters "my history" on.
@@ -66,9 +74,7 @@ export const resolveCreatorId = (req: any): string => {
  */
 // tslint:disable-next-line: no-any
 export const resolveCreatorName = (req: any): string => {
-    const claims = tokenClaims(req)
-    const fullName = [claims.given_name, claims.family_name].filter(Boolean).join(' ')
-    const name = String(claims.name || fullName || '').trim()
+    const name = displayName(req)
     return /^[\x20-\x7E]+$/.test(name) ? name : ''
 }
 
@@ -460,6 +466,11 @@ export interface ForwardIdentity {
     idHeader: string
     sendName: boolean
     /**
+     * Sends the display name under this header instead, percent-encoded so a name in any script survives (a raw header
+     * cannot carry Devanagari). A label for the service's reports; never an identity.
+     */
+    nameHeader?: string
+    /**
      * False drops the platform API key (`Authorization`) and the user's token: a service that needs neither should
      * never hold them, so a leak there cannot expose them. Defaults to true (AI Studio uses both).
      */
@@ -472,7 +483,7 @@ export interface ForwardIdentity {
  * Renames the identity headers {@link buildUpstreamHeaders} set, for a service with its own header name.
  * The id still comes only from the session, so a caller cannot choose it under either name.
  */
-const useIdentityHeader = (headers: Record<string, string>, identity: ForwardIdentity): void => {
+const useIdentityHeader = (req: Request, headers: Record<string, string>, identity: ForwardIdentity): void => {
     const id = headers[HEADERS.CREATOR_ID]
     delete headers[HEADERS.CREATOR_ID]
     if (!identity.sendName) {
@@ -480,6 +491,10 @@ const useIdentityHeader = (headers: Record<string, string>, identity: ForwardIde
     }
     if (id) {
         headers[identity.idHeader] = id
+    }
+    const userName = identity.nameHeader ? displayName(req) : ''
+    if (identity.nameHeader && userName) {
+        headers[identity.nameHeader] = encodeURIComponent(userName)
     }
     if (identity.sendCredentials === false) {
         delete headers.Authorization
@@ -524,7 +539,7 @@ export const forwardAny = async (
         const target = upstreamBase + req.url
         const { data, headers } = buildForwardedBody(req)
         if (identity) {
-            useIdentityHeader(headers, identity)
+            useIdentityHeader(req, headers, identity)
         }
 
         // Read back by requestLogger, so one access line can say a request went through the
