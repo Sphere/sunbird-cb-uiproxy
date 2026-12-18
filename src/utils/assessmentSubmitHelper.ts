@@ -5,7 +5,7 @@ import { CONSTANTS } from './env'
 import { logError, logInfo } from './logger'
 
 const API_END_POINTS = {
-  assessmentSubmitV2: `${CONSTANTS.SB_EXT_API_BASE_2}/v2/user`,
+  assessmentSubmitV2: `${CONSTANTS.COMMON_SERVICE_API_BASE}/v2/user`,
   updateAssessmentContent: `${CONSTANTS.SUNBIRD_PROXY_API_BASE}/course/v1/content/state/update`,
 }
 
