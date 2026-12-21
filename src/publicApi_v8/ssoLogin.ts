@@ -6,6 +6,7 @@ import qs from 'querystring'
 import {
     axiosRequestConfig,
 } from '../configs/request.config'
+import { getAppHash } from '../utils/appHash'
 import { CONSTANTS } from '../utils/env'
 import { logError, logInfo } from '../utils/logger'
 import { getOTP, validateOTP } from './otp'
@@ -51,7 +52,9 @@ ssoLogin.post('/otp/sendOtp', async (req, res) => {
         if (userPhone) {
             try {
                 logInfo('SSO Login send otp through phone', userPhone)
+                const appHash = getAppHash(req.body.token, req.body.appId)
                 await axios({
+                    data: appHash ? { apphash: appHash } : undefined,
                     headers: msg91Headers,
                     params: {
                         mobile: `${indianCountryCode}${userPhone}`,
