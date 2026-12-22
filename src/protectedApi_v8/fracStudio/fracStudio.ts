@@ -16,6 +16,7 @@ import { forwardAny, ForwardIdentity, resolveCreatorId } from '../aiStudio/helpe
  *   POST  /frac-reviews (multipart)   GET /frac-reviews    GET /frac-reviews/:id
  *   GET   /frac-reviews/:id/export.xlsx                    POST /frac-reviews/:id/open-in-creator
  *   GET   /jobs/:id
+ *   GET   /reports/usage              GET /reports/usage/export.xlsx      GET /reports/fracs/:id
  *
  * It rides on the AI Studio forwarding helpers, so it gets the same guarantees: the owner
  * travels as `x-user-id` (FRAC Studio's own header), taken from the session and never from the
@@ -28,12 +29,14 @@ import { forwardAny, ForwardIdentity, resolveCreatorId } from '../aiStudio/helpe
 export const fracStudioApi = Router()
 
 /**
- * The user id travels under FRAC Studio's own header; the service needs no display name, and neither the platform
+ * The user id and display name travel under FRAC Studio's own headers. The name is for the Reports tab (who created
+ * each FRAC), added Dec 2026 at the team's request; it was left out in the 16 Nov review. Neither the platform
  * API key nor the user's token (security review, 16 Nov 2026), so they are not sent. The shared service key proves
  * to the service that the request came through this proxy (it trusts x-user-id only with it).
  */
 export const FRAC_STUDIO_IDENTITY: ForwardIdentity = {
     idHeader: 'x-user-id',
+    nameHeader: 'x-user-name',
     sendCredentials: false,
     sendName: false,
     serviceHeaders: () => ({ 'x-service-key': CONSTANTS.FRAC_STUDIO_SERVICE_KEY }),

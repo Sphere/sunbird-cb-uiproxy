@@ -16,6 +16,8 @@ describe("FRAC Studio proxy", function () {
   let server;
   let upstream;
   let hits;
+  const DEFAULT_CLAIMS = { name: "Asha Kumari", sub: "f:abc:uuid-42" };
+  let claims = DEFAULT_CLAIMS;
 
   const api = () => request(server);
   const lastHit = () => hits[hits.length - 1];
@@ -72,7 +74,7 @@ describe("FRAC Studio proxy", function () {
       // Stands in for Keycloak, which populates both of these on a real request.
       app.use((req, _res, next) => {
         req.session = { userId: "uuid-42" };
-        req.kauth = { grant: { access_token: { content: { name: "Asha Kumari", sub: "f:abc:uuid-42" }, token: "kc-token" } } };
+        req.kauth = { grant: { access_token: { content: claims, token: "kc-token" } } };
         next();
       });
       app.use(BASE, fracStudioApi);
@@ -92,13 +94,31 @@ describe("FRAC Studio proxy", function () {
   });
 
   it("sends the owner from the session as x-user-id, never the caller's, and no AI Studio identity headers", async function () {
-    await api().get(BASE + "/jobs/job-1").set("x-user-id", "someone-else").set("wid", "someone-else");
+    await api().get(BASE + "/jobs/job-1").set("x-user-id", "someone-else").set("wid", "someone-else").set("x-user-name", "Someone%20Else");
     assert.strictEqual(lastHit().headers["x-user-id"], "uuid-42");
     assert.strictEqual(lastHit().headers["x-aastrika-creator"], undefined);
     assert.strictEqual(lastHit().headers["x-aastrika-creator-name"], undefined);
+    assert.strictEqual(lastHit().headers["x-user-name"], "Asha%20Kumari");
     // The service needs neither the platform API key nor the user's token, so they are not sent
     assert.strictEqual(lastHit().headers["x-authenticated-user-token"], undefined);
     assert.strictEqual(lastHit().headers.authorization, undefined);
+  });
+
+  it("percent-encodes a name that is not ASCII, and sends none when the token has none", async function () {
+    claims = { name: "आशा कुमारी", sub: "f:abc:uuid-42" };
+    await api().get(BASE + "/jobs/job-1");
+    assert.strictEqual(decodeURIComponent(lastHit().headers["x-user-name"]), "आशा कुमारी");
+    claims = { sub: "f:abc:uuid-42" };
+    await api().get(BASE + "/jobs/job-1").set("x-user-name", "forged");
+    assert.strictEqual(lastHit().headers["x-user-name"], undefined);
+    claims = DEFAULT_CLAIMS;
+  });
+
+  it("resolves the reports to their own rule, not the wildcard", function () {
+    const { pathToRegexp } = require("path-to-regexp");
+    const { API_LIST } = require("../src/utils/whitelistApis");
+    const pattern = API_LIST.URL_PATTERN.find((p) => pathToRegexp(p).test("/protected/v8/fracStudio/reports/usage"));
+    assert.strictEqual(pattern, "/protected/v8/fracStudio/reports/:rest+");
   });
 
   it("sends the shared service key, and never one the caller supplies", async function () {
@@ -161,12 +181,17 @@ describe("FRAC Studio proxy", function () {
       "/protected/v8/fracStudio/frac-reviews/r1/export.xlsx",
       "/protected/v8/fracStudio/frac-reviews/r1/open-in-creator",
       "/protected/v8/fracStudio/jobs/j1",
+      "/protected/v8/fracStudio/reports/usage",
+      "/protected/v8/fracStudio/reports/usage/export.xlsx",
+      "/protected/v8/fracStudio/reports/fracs/f1",
     ];
     for (const path of paths) {
       const pattern = API_LIST.URL_PATTERN.find((p) => pathToRegexp(p).test(path));
       assert.ok(pattern, `${path} matches no URL_PATTERN`);
       assert.ok(API_LIST.URL[pattern], `${path} resolved to ${pattern}, which has no rule`);
-      assert.deepStrictEqual(API_LIST.URL[pattern].ROLE_CHECK, ["FRAC_AI_ADMIN"], `${path} must need FRAC_AI_ADMIN`);
+      // Reports show every user's cost, so they need their own role; everything else needs FRAC_AI_ADMIN
+      const role = path.includes("/reports/") ? "FRAC_AI_REPORTS" : "FRAC_AI_ADMIN";
+      assert.deepStrictEqual(API_LIST.URL[pattern].ROLE_CHECK, [role], `${path} must need ${role}`);
     }
   });
 });

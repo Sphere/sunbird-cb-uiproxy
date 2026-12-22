@@ -15,6 +15,7 @@ const ROLE = {
   FRAC_ACCESS_COMPENTENCY: 'FRAC_COMPETENCY_MEMBER',
   FRAC_ADMIN: 'FRAC_ADMIN',
   FRAC_AI_ADMIN: 'FRAC_AI_ADMIN',
+  FRAC_AI_REPORTS: 'FRAC_AI_REPORTS',
   FRAC_COMPETENCY_REVIEWER: 'FRAC_COMPETENCY_REVIEWER',
   FRAC_REVIEWER_ONE: 'FRAC_REVIEWER_L1',
   FRAC_REVIEWER_TWO: 'FRAC_REVIEWER_L2',
@@ -1749,6 +1750,13 @@ export const API_LIST = {
       // tslint:disable-next-line: object-literal-sort-keys
       ROLE_CHECK: [ROLE.FRAC_AI_ADMIN],
     },
+    // The Reports tab shows every user's FRACs and AI cost, so it has its own rule and its own role, FRAC_AI_REPORTS.
+    // Change it together with the portal's FRAC_STUDIO_REPORTS_ROLES. The service itself knows no roles.
+    '/protected/v8/fracStudio/reports/:rest+': {
+      checksNeeded: [CHECK.ROLE],
+      // tslint:disable-next-line: object-literal-sort-keys
+      ROLE_CHECK: [ROLE.FRAC_AI_REPORTS],
+    },
     '/protected/v8/courseReview/checklist': {
       checksNeeded: [CHECK.ROLE],
       // tslint:disable-next-line: object-literal-sort-keys
@@ -2230,6 +2238,7 @@ export const API_LIST = {
     '/protected/v8/aiStudio/artifacts/:rest+',
     '/protected/v8/aiStudio/usage/:rest+',
     '/protected/v8/aiStudio/:rest+',
+    '/protected/v8/fracStudio/reports/:rest+',
     '/protected/v8/fracStudio/:rest+',
     // AI course review: named routes only, there is no passthrough (starting a review spends credit).
     '/protected/v8/courseReview/checklist',
