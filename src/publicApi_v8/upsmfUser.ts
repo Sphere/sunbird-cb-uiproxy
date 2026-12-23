@@ -143,7 +143,11 @@ const serviceSchemaJoi = Joi.object({
             'any.required': 'Institute type is required for Student and Faculty roles',
         }),
     lastName: Joi.string()
-        .required()
+        .when('role', {
+            is: 'ANM-UP',
+            otherwise: Joi.string().required(),
+            then: Joi.string().allow('', null).optional(),
+        })
         .messages({
             // tslint:disable-next-line: all
             'any.required': 'Last name is required',
@@ -287,6 +291,165 @@ const msg91Headers = {
     'content-type': 'application/json',
 }
 
+// ---------------------------------------------------------------------------------------------
+// e-HRMS (UP ANM) lookup. Government ANMs register from their e-HRMS code: the staff details come
+// from up_ehrms_anm (loaded from the UPkSK ANMDetails API by the up-facility-sync job), never from
+// what the browser sends. The lookup route is public, so it masks the mobile number and date of
+// birth; OTP and createUser read the real values from the table again on the server.
+// ---------------------------------------------------------------------------------------------
+const EHRMS_CODE_PATTERN = /^\d{5,8}$/
+const EHRMS_SERVICE_TYPES: Record<string, string> = { CONTRACTUAL: 'Contractual', REGULAR: 'Regular' }
+/** Titles written before e-HRMS names ("KM POOJA YADAV" = Kumari Pooja Yadav); not part of the name. */
+const EHRMS_NAME_TITLES = new Set(['KM', 'KU', 'KUM', 'SMT', 'SHRIMATI', 'MS', 'MRS', 'MISS', 'DR'])
+const EHRMS_REQUIRED_FIELDS: Array<keyof EhrmsRecord> = ['phone', 'name', 'dob', 'serviceType', 'district', 'block', 'facilityType', 'facilityName', 'facilityCode']
+const ehrmsNotFoundMessage = 'e-HRMS code not found. Please check the code, or contact admin at help.ekshamata@gmail.com.'
+const ehrmsIncompleteMessage = 'Your e-HRMS record is incomplete. Please contact admin at help.ekshamata@gmail.com.'
+
+interface EhrmsRecord {
+    ehrmsCode: string
+    phone: string
+    name: string
+    dob: string
+    serviceType: string
+    district: string
+    block: string
+    facilityType: string
+    facilityName: string
+    facilityCode: string
+}
+
+const cleanEhrmsText = (value: unknown) => String(value ?? '').replace(/\s+/g, ' ').trim()
+const normaliseEhrmsCode = (value: unknown) => String(value ?? '').trim()
+const isGovernmentAnm = (user: UserDetails) => user?.role === 'ANM-UP' && user?.roleForInService === GOV_KEY
+
+/** Same split as the registration form: first word = first name, the rest = last name (may be empty). */
+const splitEhrmsName = (name: string) => {
+    const words = cleanEhrmsText(name).split(' ').filter(Boolean)
+    if (words.length > 1 && EHRMS_NAME_TITLES.has(words[0].replace(/\./g, '').toUpperCase())) {
+        words.shift()
+    }
+    const [firstName = '', ...rest] = words
+    return { firstName, lastName: rest.join(' ') }
+}
+
+const maskPhone = (phone: string) => (phone ? `******${phone.slice(-4)}` : '')
+const maskDob = (dob: string) => (dob ? `**/**/${dob.slice(-4)}` : '')
+
+/** Active e-HRMS record for a code, or null. Throws when the database cannot be read. */
+const findEhrmsRecord = async (ehrmsCode: string): Promise<EhrmsRecord | null> => {
+    if (!EHRMS_CODE_PATTERN.test(ehrmsCode)) return null
+    const { rows } = await pgPool.query(
+        `SELECT emp_code, mobile_no, name, to_char(dob, 'DD/MM/YYYY') AS dob, type_name, district, block,
+                facility_type, facility_name, facility_code
+           FROM up_ehrms_anm
+          WHERE emp_code = $1 AND is_active`,
+        [ehrmsCode]
+    )
+    if (!rows.length) return null
+    const row = rows[0]
+    return {
+        block: cleanEhrmsText(row.block),
+        district: cleanEhrmsText(row.district),
+        dob: cleanEhrmsText(row.dob),
+        ehrmsCode: cleanEhrmsText(row.emp_code),
+        facilityCode: cleanEhrmsText(row.facility_code),
+        facilityName: cleanEhrmsText(row.facility_name),
+        facilityType: cleanEhrmsText(row.facility_type),
+        name: cleanEhrmsText(row.name),
+        phone: cleanEhrmsText(row.mobile_no),
+        serviceType: EHRMS_SERVICE_TYPES[cleanEhrmsText(row.type_name).toUpperCase()] || '',
+    }
+}
+
+const missingEhrmsFields = (record: EhrmsRecord) => EHRMS_REQUIRED_FIELDS.filter((field) => !record[field])
+
+/** True when this e-HRMS code already finished an ANM-UP registration (profile written). */
+const isEhrmsAlreadyRegistered = async (ehrmsCode: string) => {
+    const { rows } = await pgPool.query(
+        `SELECT 1 FROM upsmf_registration_data
+          WHERE hrms_id = $1 AND role = 'ANM-UP' AND profile_update = 'success'
+          LIMIT 1`,
+        [ehrmsCode]
+    )
+    return rows.length > 0
+}
+
+/**
+ * Phone to send / verify an OTP on. With an e-HRMS code (Government ANM) it is the mobile number in
+ * e-HRMS, whatever the browser sent; otherwise the phone from the request, as before.
+ */
+const resolveOtpPhone = async (body: { hrmsId?: string, phone?: string }): Promise<{ phone: string, masked: boolean, error?: string }> => {
+    const ehrmsCode = normaliseEhrmsCode(body?.hrmsId)
+    if (!ehrmsCode) return { phone: body?.phone || '', masked: false }
+    const record = await findEhrmsRecord(ehrmsCode)
+    if (!record) return { phone: '', masked: true, error: ehrmsNotFoundMessage }
+    if (!record.phone) return { phone: '', masked: true, error: ehrmsIncompleteMessage }
+    return { phone: record.phone, masked: true }
+}
+
+upsmfUserCreation.post('/ehrms/lookup', async (req: Request, res: Response) => {
+    const ehrmsCode = normaliseEhrmsCode(req.body?.ehrmsCode)
+    try {
+        if (!EHRMS_CODE_PATTERN.test(ehrmsCode)) {
+            return res.status(404).json({ status: 'notFound' })
+        }
+        const record = await findEhrmsRecord(ehrmsCode)
+        if (!record) {
+            logInfo('EHRMS_LOOKUP: not found', ehrmsCode)
+            return res.status(404).json({ status: 'notFound' })
+        }
+        if (await isEhrmsAlreadyRegistered(ehrmsCode)) {
+            logInfo('EHRMS_LOOKUP: already registered', ehrmsCode)
+            return res.status(200).json({ status: 'alreadyRegistered' })
+        }
+        const missingFields = missingEhrmsFields(record)
+        return res.status(200).json({
+            missingFields,
+            record: { ...record, dob: maskDob(record.dob), phone: maskPhone(record.phone) },
+            status: missingFields.length ? 'incomplete' : 'found',
+        })
+    } catch (error) {
+        logError('EHRMS_LOOKUP: error', ehrmsCode, error?.message || JSON.stringify(error))
+        return res.status(500).json({ status: 'unavailable' })
+    }
+})
+
+/**
+ * Government ANM: replace the staff details in the form with the e-HRMS record (the browser only
+ * holds the masked phone and DOB). Returns an error message when the code is unknown or the record
+ * is incomplete.
+ */
+const applyEhrmsRecord = async (userFormDetails: UserDetails): Promise<string> => {
+    const record = await findEhrmsRecord(normaliseEhrmsCode(userFormDetails.hrmsId))
+    if (!record) return ehrmsNotFoundMessage
+    if (missingEhrmsFields(record).length) return ehrmsIncompleteMessage
+    Object.assign(userFormDetails, {
+        ...splitEhrmsName(record.name),
+        block: record.block,
+        district: record.district,
+        dob: record.dob,
+        facilityCode: record.facilityCode,
+        facilityName: record.facilityName,
+        facilityType: record.facilityType,
+        hrmsId: record.ehrmsCode,
+        phone: Number(record.phone),
+        serviceType: record.serviceType,
+    })
+    return ''
+}
+
+/** ANM-UP may have a one-word name (no last name); other roles keep the old first-name fallback. */
+const resolveLastName = (user: UserDetails) =>
+    user?.role === 'ANM-UP' ? (user.lastName || '') : (user.lastName || user.firstName)
+
+/** DD/MM/YYYY (the form and e-HRMS format) to YYYY-MM-DD; dayjs would read it as MM/DD. */
+const toIsoDate = (dob: string) => {
+    const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(dob || '').trim())
+    if (match) return `${match[3]}-${match[2]}-${match[1]}`
+    const parsed = dayjs(dob)
+    return parsed.isValid() ? parsed.format('YYYY-MM-DD') : null
+}
+
 upsmfUserCreation.post('/createUser', async (req: Request, res: Response) => {
     const userJourneyStatus = {
         createAccount: 'failed',
@@ -301,8 +464,20 @@ upsmfUserCreation.post('/createUser', async (req: Request, res: Response) => {
     }
     try {
         const userFormDetails = req.body.value.request.formValues
-        const phone = userFormDetails.phone
         logInfo('Request body UPSMF', JSON.stringify(userFormDetails))
+        if (isGovernmentAnm(userFormDetails)) {
+            const ehrmsError = await applyEhrmsRecord(userFormDetails)
+            if (ehrmsError) {
+                userJourneyStatus.validationStatus = 'failed'
+                userJourneyStatus.validationStatusFailedReason = ehrmsError
+                await updateUserStatusInDatabase(userFormDetails, userJourneyStatus)
+                return res.status(400).json({
+                    message: ehrmsError,
+                    status: 'FAILED',
+                })
+            }
+        }
+        const phone = userFormDetails.phone
         const preServiceData = userFormDetails
         // tslint:disable-next-line: no-any
         const result: any = serviceSchemaJoi.validate(preServiceData, { abortEarly: false })
@@ -438,12 +613,19 @@ upsmfUserCreation.post('/createUser', async (req: Request, res: Response) => {
 
 })
 upsmfUserCreation.post('/otp/sendOtp', async (req, res) => {
-    const phone = req.body.phone || ''
+    let phone = req.body.phone || ''
+    let shownPhone = phone
     try {
         logInfo('Entered into Send OTP for BNRC >>>>>')
         logInfo('User request body send otp', JSON.stringify(req.body))
+        const otpPhone = await resolveOtpPhone(req.body)
+        if (otpPhone.error) {
+            return res.status(400).json({ message: otpPhone.error, status: 'error' })
+        }
+        phone = otpPhone.phone
+        shownPhone = otpPhone.masked ? maskPhone(phone) : phone
         if (!phone) {
-            res.status(400).json({
+            return res.status(400).json({
                 message: 'Mandatory parameters phone missing',
                 status: 'error',
             })
@@ -460,28 +642,35 @@ upsmfUserCreation.post('/otp/sendOtp', async (req, res) => {
         })
         logInfo('SEND_OTP: OTP sent successfully for UPSMF', JSON.stringify(req.body))
         return res.status(200).json({
-            message: `OTP successfully sent on phone ${phone}`,
+            message: `OTP successfully sent on phone ${shownPhone}`,
             status: 'success',
         })
     } catch (error) {
         logError('SEND_OTP: Error while send OTP for UPSMF', JSON.stringify(error))
         return res.status(500).send({
-            message: `OTP generation fail for phone ${phone}`,
+            message: `OTP generation fail for phone ${shownPhone}`,
             status: 'failed',
         })
     }
 })
 upsmfUserCreation.post('/otp/resendOtp', async (req, res) => {
-    const phone = req.body.phone || ''
+    let phone = req.body.phone || ''
+    let shownPhone = phone
     try {
         logInfo('Entered into Re-Send OTP for UPSMF >>>>>', req.body)
+        const otpPhone = await resolveOtpPhone(req.body)
+        if (otpPhone.error) {
+            return res.status(400).json({ message: otpPhone.error, status: 'error' })
+        }
+        phone = otpPhone.phone
+        shownPhone = otpPhone.masked ? maskPhone(phone) : phone
         if (!phone) {
             return res.status(400).json({
                 message: 'Mandatory parameters phone missing',
                 status: 'error',
             })
         }
-        logInfo('SSO Resend OTP through phone', phone)
+        logInfo('SSO Resend OTP through phone', shownPhone)
         await axios({
             headers: msg91Headers,
             params: {
@@ -493,22 +682,30 @@ upsmfUserCreation.post('/otp/resendOtp', async (req, res) => {
             url: API_END_POINTS.msg91ResendOtp,
         })
         return res.status(200).json({
-            message: `OTP successfully re-sent on phone ${phone}`,
+            message: `OTP successfully re-sent on phone ${shownPhone}`,
             status: 'success',
         })
     } catch (error) {
         return res.status(500).send({
-            message: `OTP generation fail for phone ${phone}`,
+            message: `OTP generation fail for phone ${shownPhone}`,
             status: 'failed',
         })
     }
 })
 upsmfUserCreation.post('/otp/validateOtp', async (req, res) => {
-    const { phone, otp } = req.body
+    const { otp } = req.body
+    let phone = req.body.phone
+    let shownPhone = phone
     try {
         logInfo('VALIDATE_OTP: User request body validate otp', JSON.stringify(req.body))
+        const otpPhone = await resolveOtpPhone(req.body)
+        if (otpPhone.error) {
+            return res.status(400).json({ message: otpPhone.error, status: 'error' })
+        }
+        phone = otpPhone.phone
+        shownPhone = otpPhone.masked ? maskPhone(phone) : phone
         if (!phone || !otp) {
-            res.status(400).json({
+            return res.status(400).json({
                 message: 'Mandatory parameters phone or otp missing',
                 status: 'error',
             })
@@ -538,7 +735,7 @@ upsmfUserCreation.post('/otp/validateOtp', async (req, res) => {
     } catch (error) {
         logError('VALIDATE_OTP: Error while validate OTP for UPSMF', JSON.stringify(error))
         return res.status(500).send({
-            message: `OTP validation failed for phone ${phone}`,
+            message: `OTP validation failed for phone ${shownPhone}`,
             status: 'failed',
         })
     }
@@ -607,7 +804,7 @@ const createUser = async (userDetails: UserDetails) => {
             request: {
                 channel: userChannel,
                 firstName: userDetails.firstName,
-                lastName: userDetails.lastName || userDetails.firstName,
+                lastName: resolveLastName(userDetails),
                 password: CONSTANTS.BNRC_USER_DEFAULT_PASSWORD,
                 phone: JSON.stringify(userDetails.phone),
             },
@@ -667,7 +864,7 @@ const userProfileUpdate = async (user: UserDetails, userId: string) => {
         let userProfileUpdateData = {
             request: {
                 firstName: user.firstName,
-                lastName: user.lastName || user.firstName,
+                lastName: resolveLastName(user),
                 profileDetails: {
                     preferences: {
                         language: 'hi',
@@ -730,7 +927,7 @@ const userProfileUpdate = async (user: UserDetails, userId: string) => {
             userProfileUpdateData = {
                 request: {
                     firstName: user.firstName,
-                    lastName: user.lastName || user.firstName,
+                    lastName: resolveLastName(user),
                     profileDetails: {
                         preferences: {
                             language: 'hi',
@@ -755,7 +952,7 @@ const userProfileUpdate = async (user: UserDetails, userId: string) => {
                                 postalAddress: `India, Uttar Pradesh, ${user.district}`,
                                 regNurseRegMidwifeNumber: user?.regNurseRegMidwifeNumber || 'NA',
                                 registrationSource,
-                                surname: user.lastName || user.firstName,
+                                surname: resolveLastName(user),
                             },
                             professionalDetails: [
                                 {
@@ -793,7 +990,7 @@ const userProfileUpdate = async (user: UserDetails, userId: string) => {
             userProfileUpdateData = {
                 request: {
                     firstName: user.firstName,
-                    lastName: user.lastName || user.firstName,
+                    lastName: resolveLastName(user),
                     profileDetails: {
                         preferences: {
                             language: 'hi',
@@ -818,7 +1015,7 @@ const userProfileUpdate = async (user: UserDetails, userId: string) => {
                                 postalAddress: `India, Uttar Pradesh, ${user.district}`,
                                 regNurseRegMidwifeNumber: user?.regNurseRegMidwifeNumber || 'NA',
                                 registrationSource,
-                                surname: user.lastName || user.firstName,
+                                surname: resolveLastName(user),
 
                             },
                             professionalDetails: [
@@ -857,7 +1054,7 @@ const userProfileUpdate = async (user: UserDetails, userId: string) => {
             userProfileUpdateData = {
                 request: {
                     firstName: user.firstName,
-                    lastName: user.lastName || user.firstName,
+                    lastName: resolveLastName(user),
                     profileDetails: {
                         preferences: {
                             language: 'hi',
@@ -882,7 +1079,7 @@ const userProfileUpdate = async (user: UserDetails, userId: string) => {
                                 postalAddress: `India, Uttar Pradesh, ${user.district}`,
                                 regNurseRegMidwifeNumber: user?.regNurseRegMidwifeNumber || 'NA',
                                 registrationSource,
-                                surname: user.lastName || user.firstName,
+                                surname: resolveLastName(user),
                             },
                             professionalDetails: [
                                 {
@@ -920,7 +1117,7 @@ const userProfileUpdate = async (user: UserDetails, userId: string) => {
             userProfileUpdateData = {
                 request: {
                     firstName: user.firstName,
-                    lastName: user.lastName || user.firstName,
+                    lastName: resolveLastName(user),
                     profileDetails: {
                         preferences: {
                             language: 'hi',
@@ -945,7 +1142,7 @@ const userProfileUpdate = async (user: UserDetails, userId: string) => {
                                 postalAddress: `India, Uttar Pradesh, ${user.district}`,
                                 regNurseRegMidwifeNumber: 'NA',
                                 registrationSource,
-                                surname: user.lastName || user.firstName,
+                                surname: resolveLastName(user),
                             },
                             professionalDetails: [
                                 {
@@ -1002,7 +1199,7 @@ const updateUserStatusInDatabase = async (userDetails: UserDetails, userJourneyS
         dateOfJoining: userDetails?.dateOfJoining || null,
         designation: getDetailsAsPerRole(userDetails).designation || '',
         district: userDetails.district || '',
-        dob: userDetails?.dob ? dayjs(userDetails.dob).format('YYYY-MM-DD') : null,
+        dob: userDetails?.dob ? toIsoDate(userDetails.dob) : null,
         email: userDetails.email || '',
         facilityCode: userDetails?.facilityCode || '',
         facilityName: userDetails?.facilityName || '',
