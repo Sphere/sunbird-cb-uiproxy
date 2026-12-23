@@ -1268,7 +1268,7 @@ mobileAppApi.post('/learnerPath', async (req, res) => {
       data: learnerPathBody,
       headers: contentTypeHeader,
       method: 'POST',
-      url: `${CONSTANTS.COMMON_SERVICE_API_BASE}/learnerPath`,
+      url: `${CONSTANTS.COMMON_SERVICE_API_BASE}/learnerpath`,
     })
     res.status(200).json({
        data: serviceResponse.data,
@@ -1299,7 +1299,7 @@ mobileAppApi.get('/learnerPath', async (req, res) => {
       headers: contentTypeHeader,
       method: 'GET',
       params: req.query,
-      url: `${CONSTANTS.COMMON_SERVICE_API_BASE}/learnerPath`,
+      url: `${CONSTANTS.COMMON_SERVICE_API_BASE}/learnerpath`,
     })
     res.status(200).json({
       data: serviceResponse.data,

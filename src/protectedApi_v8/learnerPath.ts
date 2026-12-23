@@ -7,8 +7,8 @@ import { extractUserIdFromRequest, extractUserToken } from '../utils/requestExtr
 export const learnerPathApi = Router()
 
 const API_END_POINTS = {
-  GET_LEARNER_PATH: `${CONSTANTS.COMMON_SERVICE_API_BASE}/learnerPath`,
-  UPDATE_LEARNER_PATH: `${CONSTANTS.COMMON_SERVICE_API_BASE}/learnerPath`,
+  GET_LEARNER_PATH: `${CONSTANTS.COMMON_SERVICE_API_BASE}/learnerpath`,
+  UPDATE_LEARNER_PATH: `${CONSTANTS.COMMON_SERVICE_API_BASE}/learnerpath`,
 }
 
 learnerPathApi.post('/', async (req, res) => {
@@ -23,7 +23,7 @@ learnerPathApi.post('/', async (req, res) => {
         status: 'FAILED',
       })
     }
-    
+
     const serviceResponse = await axios({
       data: learnerPathBody,
       headers: {
@@ -38,7 +38,7 @@ learnerPathApi.post('/', async (req, res) => {
       data: serviceResponse.data,
       status: 'SUCCESS',
     })
-   
+
   } catch (err) {
     logInfo(JSON.stringify(err))
     res.status((err && err.response && err.response.status) || 500).send(
