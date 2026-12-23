@@ -1263,6 +1263,7 @@ mobileAppApi.post('/learnerPath', async (req, res) => {
         status: 'FAILED',
       })
     }
+    // tslint:disable:no-commented-code
     // const serviceResponse = await axios({
     //   data: learnerPathBody,
     //   headers: contentTypeHeader,
@@ -1273,6 +1274,7 @@ mobileAppApi.post('/learnerPath', async (req, res) => {
       // data: serviceResponse.data,
       status: 'SUCCESS',
     })
+    // tslint:enable:no-commented-code
   } catch (err) {
     logInfo(JSON.stringify(err))
     res.status((err && err.response && err.response.status) || 500).send(
