@@ -1263,14 +1263,14 @@ mobileAppApi.post('/learnerPath', async (req, res) => {
         status: 'FAILED',
       })
     }
-    const serviceResponse = await axios({
-      data: learnerPathBody,
-      headers: contentTypeHeader,
-      method: 'POST',
-      url: `${API_END_POINTS.UPDATE_LEARNER_PATH}`,
-    })
+    // const serviceResponse = await axios({
+    //   data: learnerPathBody,
+    //   headers: contentTypeHeader,
+    //   method: 'POST',
+    //   url: `${CONSTANTS.COMMON_SERVICE_API_BASE}/learnerPath`,
+    // })
     res.status(200).json({
-      data: serviceResponse.data,
+      // data: serviceResponse.data,
       status: 'SUCCESS',
     })
   } catch (err) {
@@ -1297,7 +1297,7 @@ mobileAppApi.get('/learnerPath', async (req, res) => {
       headers: contentTypeHeader,
       method: 'GET',
       params: req.query,
-      url: `${API_END_POINTS.GET_LEARNER_PATH}`,
+      url: `${CONSTANTS.COMMON_SERVICE_API_BASE}/learnerPath`,
     })
     res.status(200).json({
       data: serviceResponse.data,
