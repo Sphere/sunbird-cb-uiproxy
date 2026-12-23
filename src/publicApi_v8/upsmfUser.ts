@@ -363,17 +363,6 @@ const findEhrmsRecord = async (ehrmsCode: string): Promise<EhrmsRecord | null> =
 
 const missingEhrmsFields = (record: EhrmsRecord) => EHRMS_REQUIRED_FIELDS.filter((field) => !record[field])
 
-/** True when this e-HRMS code already finished an ANM-UP registration (profile written). */
-const isEhrmsAlreadyRegistered = async (ehrmsCode: string) => {
-    const { rows } = await pgPool.query(
-        `SELECT 1 FROM upsmf_registration_data
-          WHERE hrms_id = $1 AND role = 'ANM-UP' AND profile_update = 'success'
-          LIMIT 1`,
-        [ehrmsCode]
-    )
-    return rows.length > 0
-}
-
 /**
  * Phone to send / verify an OTP on. With an e-HRMS code (Government ANM) it is the mobile number in
  * e-HRMS, whatever the browser sent; otherwise the phone from the request, as before.
@@ -398,10 +387,8 @@ upsmfUserCreation.post('/ehrms/lookup', async (req: Request, res: Response) => {
             logInfo('EHRMS_LOOKUP: not found', ehrmsCode)
             return res.status(404).json({ status: 'notFound' })
         }
-        if (await isEhrmsAlreadyRegistered(ehrmsCode)) {
-            logInfo('EHRMS_LOOKUP: already registered', ehrmsCode)
-            return res.status(200).json({ status: 'alreadyRegistered' })
-        }
+        // No "already registered" block: registering again updates the profile from e-HRMS, or
+        // migrates the account if it sits in another UP org (createUser's existing-user path).
         const missingFields = missingEhrmsFields(record)
         return res.status(200).json({
             missingFields,
