@@ -1,7 +1,6 @@
 // Every mobile-app consumer of COURSE_HIERARCHY reads `competencies_v1` by calling
 // JSON.parse(node.competencies_v1) directly (mobile-course-view.component.ts,
 
-
 export interface Competency {
   competencyName?: string
   competencyId?: string
@@ -13,7 +12,7 @@ export interface Competency {
 export interface CourseHierarchyNode {
   identifier?: string
   name?: string
-  
+
   // tslint:disable-next-line: no-any
   competencies_v1?: any
   children?: CourseHierarchyNode[]
@@ -30,7 +29,6 @@ export interface CourseHierarchyResponse {
   // tslint:disable-next-line: no-any
   [key: string]: any
 }
-
 
 // tslint:disable-next-line: no-any
 export const normalizeCompetenciesV1 = (value: any): any => {
