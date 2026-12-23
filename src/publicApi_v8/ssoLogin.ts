@@ -52,13 +52,15 @@ ssoLogin.post('/otp/sendOtp', async (req, res) => {
         if (userPhone) {
             try {
                 logInfo('SSO Login send otp through phone', userPhone)
-                const appHash = getAppHash(req.body.token, req.body.appId)
+                // Only a mobile app's OTP gets the template that ends with the app hash; web portal logins send no hash
+                // and keep the existing template, so their SMS never shows a hash or an empty ##apphash## line.
+                const appHash = CONSTANTS.MSG_91_TEMPLATE_ID_SEND_OTP_APP_HASH ? getAppHash(req.body.token) : ''
                 await axios({
                     data: appHash ? { apphash: appHash } : undefined,
                     headers: msg91Headers,
                     params: {
                         mobile: `${indianCountryCode}${userPhone}`,
-                        template_id: CONSTANTS.MSG_91_TEMPLATE_ID_SEND_OTP_SSO,
+                        template_id: appHash ? CONSTANTS.MSG_91_TEMPLATE_ID_SEND_OTP_APP_HASH : CONSTANTS.MSG_91_TEMPLATE_ID_SEND_OTP_SSO,
                     },
 
                     method: 'POST',

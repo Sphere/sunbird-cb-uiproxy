@@ -96,10 +96,10 @@ export const CONSTANTS = {
   MSG91BASE: env.MSG91BASE || 'http://localhost:3300',
   MSG91KEY: env.MSG91KEY || 'http://localhost:3301',
   MSG91TEMPLATEID: env.MSG91TEMPLATEID || 'http://localhost:3302',
+  // MSG91 login OTP template ending with ##apphash##, used only when a mobile app sent its hash. Web logins and every
+  // other OTP flow keep MSG_91_TEMPLATE_ID_SEND_OTP_SSO. Unset: login uses MSG_91_TEMPLATE_ID_SEND_OTP_SSO too.
+  MSG_91_TEMPLATE_ID_SEND_OTP_APP_HASH: env.MSG_91_TEMPLATE_ID_SEND_OTP_APP_HASH || '',
   MSG_91_TEMPLATE_ID_SEND_OTP_SSO: env.MSG_91_TEMPLATE_ID_SEND_OTP_SSO || '',
-  // Per-app Android hash ending the OTP SMS (##apphash## in the MSG91 template), used when the app sends no `token`
-  MSG91_APP_HASH_EKSHAMATA: env.MSG91_APP_HASH_EKSHAMATA || '',
-  MSG91_APP_HASH_SPHERE: env.MSG91_APP_HASH_SPHERE || '',
   // pilot demo add-on, see utils/pilotMockEntity.ts. Off unless set to 'true'
   PILOT_MOCK_ENTITY_ENABLED: env.PILOT_MOCK_ENTITY_ENABLED === 'true',
   PILOT_MOCK_ENTITY_URL:
