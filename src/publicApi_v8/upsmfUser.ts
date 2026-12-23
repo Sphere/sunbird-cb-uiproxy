@@ -403,13 +403,18 @@ upsmfUserCreation.post('/ehrms/lookup', async (req: Request, res: Response) => {
 
 /**
  * Government ANM: replace the staff details in the form with the e-HRMS record (the browser only
- * holds the masked phone and DOB). Returns an error message when the code is unknown or the record
- * is incomplete.
+ * holds the masked phone and DOB). The record is applied even when it is incomplete, so the
+ * registration log names the real person. Returns the message for the user and the reason for the
+ * log when the code is unknown or the record is incomplete.
  */
-const applyEhrmsRecord = async (userFormDetails: UserDetails): Promise<string> => {
-    const record = await findEhrmsRecord(normaliseEhrmsCode(userFormDetails.hrmsId))
-    if (!record) return ehrmsNotFoundMessage
-    if (missingEhrmsFields(record).length) return ehrmsIncompleteMessage
+const applyEhrmsRecord = async (userFormDetails: UserDetails): Promise<{ message: string, reason: string } | null> => {
+    const ehrmsCode = normaliseEhrmsCode(userFormDetails.hrmsId)
+    const record = await findEhrmsRecord(ehrmsCode)
+    if (!record) {
+        // Nothing real to log beyond the code: drop the masked DOB the browser holds.
+        userFormDetails.dob = ''
+        return { message: ehrmsNotFoundMessage, reason: `e-HRMS code not found: ${ehrmsCode}` }
+    }
     Object.assign(userFormDetails, {
         ...splitEhrmsName(record.name),
         block: record.block,
@@ -419,10 +424,14 @@ const applyEhrmsRecord = async (userFormDetails: UserDetails): Promise<string> =
         facilityName: record.facilityName,
         facilityType: record.facilityType,
         hrmsId: record.ehrmsCode,
-        phone: Number(record.phone),
+        phone: record.phone ? Number(record.phone) : null,
         serviceType: record.serviceType,
     })
-    return ''
+    const missing = missingEhrmsFields(record)
+    if (missing.length) {
+        return { message: ehrmsIncompleteMessage, reason: `e-HRMS record incomplete, missing: ${missing.join(', ')}` }
+    }
+    return null
 }
 
 /** ANM-UP may have a one-word name (no last name); other roles keep the old first-name fallback. */
@@ -456,10 +465,10 @@ upsmfUserCreation.post('/createUser', async (req: Request, res: Response) => {
             const ehrmsError = await applyEhrmsRecord(userFormDetails)
             if (ehrmsError) {
                 userJourneyStatus.validationStatus = 'failed'
-                userJourneyStatus.validationStatusFailedReason = ehrmsError
+                userJourneyStatus.validationStatusFailedReason = ehrmsError.reason
                 await updateUserStatusInDatabase(userFormDetails, userJourneyStatus)
                 return res.status(400).json({
-                    message: ehrmsError,
+                    message: ehrmsError.message,
                     status: 'FAILED',
                 })
             }
@@ -1266,8 +1275,8 @@ const updateUserStatusInDatabase = async (userDetails: UserDetails, userJourneyS
             new Date(),                                        // $39 etl_updated_at
         ]
 
-        logError('PostgreSQL insert data', JSON.stringify(postgresParams))
-        logError('PostgreSQL insert query', postgresQuery)
+        // Ids only: the row holds phone numbers and dates of birth, which must not go to the logs.
+        logInfo('PostgreSQL insert UPSMF registration', JSON.stringify({ hrmsId: userDetailedStructure.hrmsId, role: userDetailedStructure.role, uniqueId }))
 
         const maxRetries = 2
         let retryCount = 0
