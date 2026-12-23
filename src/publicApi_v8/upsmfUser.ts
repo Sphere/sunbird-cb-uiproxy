@@ -304,6 +304,7 @@ const EHRMS_NAME_TITLES = new Set(['KM', 'KU', 'KUM', 'SMT', 'SHRIMATI', 'MS', '
 const EHRMS_REQUIRED_FIELDS: Array<keyof EhrmsRecord> = ['phone', 'name', 'dob', 'serviceType', 'district', 'block', 'facilityType', 'facilityName', 'facilityCode']
 const ehrmsNotFoundMessage = 'e-HRMS code not found. Please check the code, or contact admin at help.ekshamata@gmail.com.'
 const ehrmsIncompleteMessage = 'Your e-HRMS record is incomplete. Please contact admin at help.ekshamata@gmail.com.'
+const ehrmsPhoneMismatchMessage = 'This mobile number does not match your e-HRMS record. Please register with the mobile number in e-HRMS, or contact admin at help.ekshamata@gmail.com.'
 
 interface EhrmsRecord {
     ehrmsCode: string
@@ -416,13 +417,17 @@ upsmfUserCreation.post('/ehrms/lookup', async (req: Request, res: Response) => {
 
 /**
  * Government ANM: replace the staff details in the form with the e-HRMS record (the browser only
- * holds the masked phone and DOB). Returns an error message when the code is unknown or the record
- * is incomplete.
+ * holds the masked phone and DOB). Returns an error message when the code is unknown, the record
+ * is incomplete, or a typed mobile number is not the e-HRMS one.
  */
 const applyEhrmsRecord = async (userFormDetails: UserDetails): Promise<string> => {
     const record = await findEhrmsRecord(normaliseEhrmsCode(userFormDetails.hrmsId))
     if (!record) return ehrmsNotFoundMessage
     if (missingEhrmsFields(record).length) return ehrmsIncompleteMessage
+    // The new form sends the masked number (no digits to compare). The older form has the ANM type it
+    // and verifies the OTP on it: an account on a different e-HRMS number would be one she cannot log in to.
+    const sentPhone = String(userFormDetails.phone ?? '').replace(/\D/g, '').slice(-10)
+    if (sentPhone.length === 10 && sentPhone !== record.phone) return ehrmsPhoneMismatchMessage
     Object.assign(userFormDetails, {
         ...splitEhrmsName(record.name),
         block: record.block,
