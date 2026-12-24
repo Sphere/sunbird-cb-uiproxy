@@ -33,12 +33,16 @@ export const meghalayaUserCreation = express.Router()
 export interface MeghalayaUserDetails {
   appointedBy: string
   block: string
+  /** 'Others' when the block was typed, not picked from the state list ('' otherwise). */
+  blockOthers: OthersFlag
   designation: 'ANM_MEGHALAYA'
   district: string
   dob: string
   facilityCode: string
   facilityName: string
+  facilityNameOthers: OthersFlag
   facilityType: string
+  facilityTypeOthers: OthersFlag
   firstName: string
   lastName: string
   phone: number
@@ -52,6 +56,18 @@ const ACCESS_DENIED_MESSAGE = 'Access denied! Please contact admin at help.eksha
 const NOT_CONFIGURED_MESSAGE = 'Meghalaya registration is not open yet. Please try again later.'
 /** Existing accounts in these orgs may be moved into the Meghalaya org on registration. */
 const MIGRATABLE_ORGS = ['aastrika', 'SPhere Team 1']
+/**
+ * TNAI (Trained Nurses' Association of India) members may also register. The org name is written two ways
+ * in this repo ("THE TRAINED NURSES ASSOCIATION OF INDIA (TNAI)" / "TRAINED NURSES' ASSOCIATION OF INDIA (TNAI)"),
+ * so match on the "(TNAI)" tag rather than one exact spelling.
+ */
+const TNAI_ORG = /\(TNAI\)\s*$/i
+
+/** True when an existing account in this root org may be moved into the Meghalaya org. */
+export function isMigratableOrg(rootOrgName: string) {
+  const name = String(rootOrgName || '').trim()
+  return MIGRATABLE_ORGS.includes(name) || TNAI_ORG.test(name)
+}
 /** Every Meghalaya ANM is female and ANM-qualified, so the form no longer asks; the profile stores these. */
 export const MEGHALAYA_ANM_GENDER = 'Female'
 export const MEGHALAYA_ANM_QUALIFICATION = 'ANM'
@@ -61,6 +77,14 @@ const NAME = Joi.string().trim().pattern(/^[A-Za-z][A-Za-z\s.']*$/).max(60)
 const PLACE = Joi.string().trim().pattern(/^[A-Za-z0-9][A-Za-z0-9 ,.()/'&+-]*$/).max(120)
 const MIN_AGE = 18
 const MAX_AGE = 70
+
+/**
+ * blockOthers / facilityTypeOthers / facilityNameOthers: 'Others' when the learner typed the value because it
+ * is not in the state list (same flag as the MP and BNRC forms; the typed value is in the field itself).
+ * Optional and '' by default, so a form page loaded before this release still registers.
+ */
+export type OthersFlag = 'Others' | ''
+const OTHERS_FLAG = Joi.string().valid('Others', '').default('')
 
 /** Age in whole years for a DD/MM/YYYY date (the format profiles store), or NaN when it is not a real date. */
 export function ageFromDob(dob: string, today = new Date()) {
@@ -95,6 +119,7 @@ export const meghalayaSchema = Joi.object({
     then: PLACE.required().messages({ [REQUIRED]: 'Appointed by is required for contractual staff' }),
   }),
   block: PLACE.required().messages({ [REQUIRED]: 'Block is required' }),
+  blockOthers: OTHERS_FLAG,
   // Removed from the form. Accepted and dropped so a page loaded before the release still registers.
   deployedFrom: Joi.any().strip(),
   // The ANM form has no designation field; it always sends this one.
@@ -104,7 +129,9 @@ export const meghalayaSchema = Joi.object({
   /** HFR facility id (e.g. IN1710000677); '' when the facility was typed. */
   facilityCode: Joi.string().trim().pattern(/^IN\d{10}$/).allow('').default(''),
   facilityName: PLACE.required().messages({ [REQUIRED]: 'Facility name is required' }),
+  facilityNameOthers: OTHERS_FLAG,
   facilityType: PLACE.required().messages({ [REQUIRED]: 'Facility type is required' }),
+  facilityTypeOthers: OTHERS_FLAG,
   firstName: NAME.required().messages({ [REQUIRED]: 'First name is required' }),
   gender: Joi.any().strip(), // removed from the form; stored as MEGHALAYA_ANM_GENDER
   lastName: NAME.required().messages({ [REQUIRED]: 'Last name is required', 'string.empty': 'Last name is required' }),
@@ -159,12 +186,15 @@ export async function updateMeghalayaProfile(user: MeghalayaUserDetails, userId:
               professionalDetails: [{
                 appointedBy: user.appointedBy,
                 block: user.block,
+                blockOthers: user.blockOthers || '',
                 completePostalAddress: '',
                 designation: user.designation,
                 doj: '',
                 facilityCode: user.facilityCode,
                 facilityName: user.facilityName,
+                facilityNameOthers: user.facilityNameOthers || '',
                 facilityType: user.facilityType,
+                facilityTypeOthers: user.facilityTypeOthers || '',
                 name: org ? org.orgName : '',
                 nameOther: '',
                 orgType: 'Government',
@@ -248,14 +278,19 @@ meghalayaUserCreation.post('/createUser', async (req: Request, res: Response) =>
       if (account.rootOrgName === meghalayaOrgName()) {
         // Already in Meghalaya: refresh the posting details.
         journey.profileUpdate = (await updateMeghalayaProfile(user, account.id)) ? 'success' : 'failed'
-      } else if (MIGRATABLE_ORGS.includes(account.rootOrgName)) {
-        const migrated = await migrateOrgSignupUser(account, user, meghalayaOrgName, () => user.designation, 'Meghalaya', 'Meghalaya')
+      } else if (isMigratableOrg(account.rootOrgName)) {
+        journey.isUserMigrated = await migrateOrgSignupUser(account.id, meghalayaOrgName(), 'Meghalaya')
+        if (!journey.isUserMigrated) {
+          // The account is still in its old org: leave its role and profile untouched.
+          logInfo('Meghalaya: migration failed', JSON.stringify(journey))
+          return finish(400, ACCESS_DENIED_MESSAGE)
+        }
+        // Moved: the account is now a Meghalaya account, so give it the role and the Meghalaya profile.
         const roleAssigned = await assignOrgSignupUserRole(account.id, user, meghalayaOrgId)
-        journey.isUserMigrated = !!migrated
         journey.roleAssign = roleAssigned ? 'success' : 'failed'
         journey.profileUpdate = (await updateMeghalayaProfile(user, account.id)) ? 'success' : 'failed'
-        if (!migrated || !roleAssigned) {
-          logInfo('Meghalaya: migration failed', JSON.stringify(journey))
+        if (!roleAssigned) {
+          logInfo('Meghalaya: role assignment failed after migration', JSON.stringify(journey))
           return finish(400, ACCESS_DENIED_MESSAGE)
         }
       } else {

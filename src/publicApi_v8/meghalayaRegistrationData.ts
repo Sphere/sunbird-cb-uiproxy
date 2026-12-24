@@ -45,10 +45,27 @@ const COLUMNS = [
   'validation_status', 'validation_status_failed_reason', 'etl_updated_at',
 ]
 
-const PLACEHOLDERS = COLUMNS.map((_column, i) => '$' + (i + 1)).join(', ')
-const INSERT_QUERY = `INSERT INTO ${MEGHALAYA_REGISTRATION_TABLE} (${COLUMNS.join(', ')})
-  VALUES (${PLACEHOLDERS})
+/**
+ * Columns DevOps adds after a release ('Others' flags, 6.0.13). Each is written only once it exists: naming a
+ * missing column would fail EVERY insert. Checked on the first registration and every 10 minutes until all
+ * are present, so a column is used as soon as it is added -- no redeploy. Same approach as BNRC posting_level.
+ */
+export const OPTIONAL_COLUMNS = ['block_others', 'facility_type_others', 'facility_name_others']
+/** Form field behind each optional column. */
+const OPTIONAL_COLUMN_FIELDS: { [column: string]: string } = {
+  block_others: 'blockOthers',
+  facility_name_others: 'facilityNameOthers',
+  facility_type_others: 'facilityTypeOthers',
+}
+
+/** INSERT for COLUMNS plus whichever optional columns exist. Exported for tests. */
+export function buildInsertQuery(extraColumns: string[] = []) {
+  const columns = [...COLUMNS, ...extraColumns]
+  const placeholders = columns.map((_column, i) => '$' + (i + 1)).join(', ')
+  return `INSERT INTO ${MEGHALAYA_REGISTRATION_TABLE} (${columns.join(', ')})
+  VALUES (${placeholders})
   ON CONFLICT (unique_id) DO NOTHING`
+}
 
 /** Form values are untrusted when validation failed: always store a bounded string. */
 // tslint:disable-next-line: no-any
@@ -141,6 +158,37 @@ const isTableReady = async (): Promise<boolean> => {
   return tableExists
 }
 
+/** Values for the given optional columns, in that order. Exported for tests. */
+export function optionalColumnValues(record: MeghalayaRegistrationRecord, extraColumns: string[]) {
+  return extraColumns.map((column) => text(record.form[OPTIONAL_COLUMN_FIELDS[column]], 20))
+}
+
+let optionalColumns: string[] = []
+let optionalColumnsCheckedAt = 0
+
+const getOptionalColumns = async (): Promise<string[]> => {
+  if (optionalColumns.length === OPTIONAL_COLUMNS.length || Date.now() - optionalColumnsCheckedAt < TABLE_RECHECK_MS) {
+    return optionalColumns
+  }
+  optionalColumnsCheckedAt = Date.now()
+  try {
+    const result = await getPool().query(
+      'SELECT column_name FROM information_schema.columns WHERE table_name = $1 AND column_name = ANY($2)',
+      [MEGHALAYA_REGISTRATION_TABLE, OPTIONAL_COLUMNS]
+    )
+    // tslint:disable-next-line: no-any
+    const present = (result.rows || []).map((row: any) => row.column_name)
+    optionalColumns = OPTIONAL_COLUMNS.filter((column) => present.includes(column))
+    const missing = OPTIONAL_COLUMNS.filter((column) => !present.includes(column))
+    if (missing.length) {
+      logInfo(`Meghalaya: ${MEGHALAYA_REGISTRATION_TABLE} is missing ${missing.join(', ')}; those values are kept on the profile only`)
+    }
+  } catch (error) {
+    logError(`Meghalaya: could not check the optional ${MEGHALAYA_REGISTRATION_TABLE} columns`, JSON.stringify(error))
+  }
+  return optionalColumns
+}
+
 /** Writes one tracking row. Never throws; returns whether the row was written. */
 export async function recordMeghalayaRegistration(record: MeghalayaRegistrationRecord): Promise<boolean> {
   try {
@@ -148,11 +196,13 @@ export async function recordMeghalayaRegistration(record: MeghalayaRegistrationR
       return false
     }
     const uniqueId = uuidv4()
-    const params = buildMeghalayaRegistrationRow(record, uniqueId, new Date())
+    const extraColumns = await getOptionalColumns()
+    const insertQuery = buildInsertQuery(extraColumns)
+    const params = [...buildMeghalayaRegistrationRow(record, uniqueId, new Date()), ...optionalColumnValues(record, extraColumns)]
     const maxAttempts = 2
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
-        await getPool().query(INSERT_QUERY, params)
+        await getPool().query(insertQuery, params)
         logInfo('Meghalaya: registration tracked', uniqueId)
         return true
       } catch (error) {
