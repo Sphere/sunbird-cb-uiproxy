@@ -258,7 +258,9 @@ const serviceSchemaJoi = Joi.object({
                 }),
             then: Joi.string().allow('', null).optional(),
         }),
-    regNurseRegMidwifeNumber: Joi.string().optional().messages({
+    // Government ANMs register from e-HRMS and have no number to type: the form sends ''.
+    // The profile stores 'NA' in its place.
+    regNurseRegMidwifeNumber: Joi.string().allow('', null).optional().messages({
         'any.required': 'RNRM Number is required',
     }),
     roleForInService: Joi.string().optional().messages({
@@ -425,6 +427,8 @@ const applyEhrmsRecord = async (userFormDetails: UserDetails): Promise<{ message
         facilityType: record.facilityType,
         hrmsId: record.ehrmsCode,
         phone: record.phone ? Number(record.phone) : null,
+        // Government ANMs have no nursing registration number on the form: the e-HRMS ID stands in.
+        regNurseRegMidwifeNumber: record.ehrmsCode,
         serviceType: record.serviceType,
     })
     const missing = missingEhrmsFields(record)
