@@ -7,8 +7,8 @@ import { extractUserIdFromRequest, extractUserToken } from '../utils/requestExtr
 export const learnerPathApi = Router()
 
 const API_END_POINTS = {
-  GET_LEARNER_PATH: `${CONSTANTS.SB_EXT_API_BASE_2}/learnerpath`,
-  UPDATE_LEARNER_PATH: `${CONSTANTS.SB_EXT_API_BASE_2}/learnerpath`,
+  GET_LEARNER_PATH: `${CONSTANTS.COMMON_SERVICE_API_BASE}/learnerpath`,
+  UPDATE_LEARNER_PATH: `${CONSTANTS.COMMON_SERVICE_API_BASE}/learnerpath`,
 }
 
 learnerPathApi.post('/', async (req, res) => {
@@ -23,18 +23,19 @@ learnerPathApi.post('/', async (req, res) => {
         status: 'FAILED',
       })
     }
-    const serviceResponse = await axios({
-      data: learnerPathBody,
-      headers: {
-        Authorization: CONSTANTS.SB_API_KEY,
-        'Content-Type': 'application/json',
-        'x-authenticated-user-token': extractUserToken(req),
-      },
-      method: 'POST',
-      url: API_END_POINTS.UPDATE_LEARNER_PATH,
-    })
+     // tslint:disable:no-commented-code
+    // const serviceResponse = await axios({
+    //   data: learnerPathBody,
+    //   headers: {
+    //     Authorization: CONSTANTS.SB_API_KEY,
+    //     'Content-Type': 'application/json',
+    //     'x-authenticated-user-token': extractUserToken(req),
+    //   },
+    //   method: 'POST',
+    //   url: API_END_POINTS.UPDATE_LEARNER_PATH,
+    // })
     res.status(200).json({
-      data: serviceResponse.data,
+      // data: serviceResponse.data,
       status: 'SUCCESS',
     })
   } catch (err) {
