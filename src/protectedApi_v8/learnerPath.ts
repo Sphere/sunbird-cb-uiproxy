@@ -35,7 +35,7 @@ learnerPathApi.post('/', async (req, res) => {
     //   url: API_END_POINTS.UPDATE_LEARNER_PATH,
     // })
     res.status(200).json({
-      //data: serviceResponse.data,
+      // data: serviceResponse.data,
       status: 'SUCCESS',
     })
   } catch (err) {
