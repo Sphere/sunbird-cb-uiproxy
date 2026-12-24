@@ -1264,14 +1264,14 @@ mobileAppApi.post('/learnerPath', async (req, res) => {
       })
     }
     // tslint:disable:no-commented-code
-    const serviceResponse = await axios({
-      data: learnerPathBody,
-      headers: contentTypeHeader,
-      method: 'POST',
-      url: `${CONSTANTS.COMMON_SERVICE_API_BASE}/learnerpath`,
-    })
+    // const serviceResponse = await axios({
+    //   data: learnerPathBody,
+    //   headers: contentTypeHeader,
+    //   method: 'POST',
+    //   url: `${CONSTANTS.COMMON_SERVICE_API_BASE}/learnerpath`,
+    // })
     res.status(200).json({
-       data: serviceResponse.data,
+      // data: serviceResponse.data,
       status: 'SUCCESS',
     })
     // tslint:enable:no-commented-code

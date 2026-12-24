@@ -23,19 +23,19 @@ learnerPathApi.post('/', async (req, res) => {
         status: 'FAILED',
       })
     }
-
-    const serviceResponse = await axios({
-      data: learnerPathBody,
-      headers: {
-        Authorization: CONSTANTS.SB_API_KEY,
-        'Content-Type': 'application/json',
-        'x-authenticated-user-token': extractUserToken(req),
-      },
-      method: 'POST',
-      url: API_END_POINTS.UPDATE_LEARNER_PATH,
-    })
+    // tslint:disable:no-commented-code
+    // const serviceResponse = await axios({
+    //   data: learnerPathBody,
+    //   headers: {
+    //     Authorization: CONSTANTS.SB_API_KEY,
+    //     'Content-Type': 'application/json',
+    //     'x-authenticated-user-token': extractUserToken(req),
+    //   },
+    //   method: 'POST',
+    //   url: API_END_POINTS.UPDATE_LEARNER_PATH,
+    // })
     res.status(200).json({
-      data: serviceResponse.data,
+     // data: serviceResponse.data,
       status: 'SUCCESS',
     })
 
