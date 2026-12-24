@@ -298,14 +298,20 @@ const msg91Headers = {
 // from up_ehrms_anm (loaded from the UPkSK ANMDetails API by the up-facility-sync job), never from
 // what the browser sends. The lookup route is public, so it masks the mobile number and date of
 // birth; OTP and createUser read the real values from the table again on the server.
+// The mobile number is the one exception: the ANM may type a different number (hers may have changed,
+// or e-HRMS may hold none or a shared one). A typed 10-digit number is used for the OTP and the account;
+// otherwise the e-HRMS number is.
 // ---------------------------------------------------------------------------------------------
 const EHRMS_CODE_PATTERN = /^\d{5,8}$/
 const EHRMS_SERVICE_TYPES: Record<string, string> = { CONTRACTUAL: 'Contractual', REGULAR: 'Regular' }
 /** Titles written before e-HRMS names ("KM POOJA YADAV" = Kumari Pooja Yadav); not part of the name. */
 const EHRMS_NAME_TITLES = new Set(['KM', 'KU', 'KUM', 'SMT', 'SHRIMATI', 'MS', 'MRS', 'MISS', 'DR'])
-const EHRMS_REQUIRED_FIELDS: Array<keyof EhrmsRecord> = ['phone', 'name', 'dob', 'serviceType', 'district', 'block', 'facilityType', 'facilityName', 'facilityCode']
+// The phone is not required from e-HRMS: the ANM can type one.
+const EHRMS_REQUIRED_FIELDS: Array<keyof EhrmsRecord> = ['name', 'dob', 'serviceType', 'district', 'block', 'facilityType', 'facilityName', 'facilityCode']
 const ehrmsNotFoundMessage = 'e-HRMS code not found. Please check the code, or contact admin at help.ekshamata@gmail.com.'
 const ehrmsIncompleteMessage = 'Your e-HRMS record is incomplete. Please contact admin at help.ekshamata@gmail.com.'
+const ehrmsPhoneRequiredMessage = 'Please enter your 10-digit mobile number.'
+const VALID_MOBILE = /^[6-9]\d{9}$/
 
 interface EhrmsRecord {
     ehrmsCode: string
@@ -335,6 +341,14 @@ const splitEhrmsName = (name: string) => {
 }
 
 const maskPhone = (phone: string) => (phone ? `******${phone.slice(-4)}` : '')
+/**
+ * The number the ANM typed, if it is a valid mobile number. The masked e-HRMS number the form shows
+ * ("******3210", sent to createUser as null) is not one, and means "use the e-HRMS number".
+ */
+const typedMobile = (phone: unknown) => {
+    const value = String(phone ?? '').trim()
+    return VALID_MOBILE.test(value) ? value : ''
+}
 const maskDob = (dob: string) => (dob ? `**/**/${dob.slice(-4)}` : '')
 
 /** Active e-HRMS record for a code, or null. Throws when the database cannot be read. */
@@ -366,15 +380,17 @@ const findEhrmsRecord = async (ehrmsCode: string): Promise<EhrmsRecord | null> =
 const missingEhrmsFields = (record: EhrmsRecord) => EHRMS_REQUIRED_FIELDS.filter((field) => !record[field])
 
 /**
- * Phone to send / verify an OTP on. With an e-HRMS code (Government ANM) it is the mobile number in
- * e-HRMS, whatever the browser sent; otherwise the phone from the request, as before.
+ * Phone to send / verify an OTP on. With an e-HRMS code (Government ANM): the number the ANM typed,
+ * else the e-HRMS number (shown masked). Without one: the phone from the request, as before.
  */
 const resolveOtpPhone = async (body: { hrmsId?: string, phone?: string }): Promise<{ phone: string, masked: boolean, error?: string }> => {
     const ehrmsCode = normaliseEhrmsCode(body?.hrmsId)
     if (!ehrmsCode) return { phone: body?.phone || '', masked: false }
     const record = await findEhrmsRecord(ehrmsCode)
     if (!record) return { phone: '', masked: true, error: ehrmsNotFoundMessage }
-    if (!record.phone) return { phone: '', masked: true, error: ehrmsIncompleteMessage }
+    const typed = typedMobile(body?.phone)
+    if (typed) return { phone: typed, masked: false }
+    if (!record.phone) return { phone: '', masked: true, error: ehrmsPhoneRequiredMessage }
     return { phone: record.phone, masked: true }
 }
 
@@ -417,6 +433,7 @@ const applyEhrmsRecord = async (userFormDetails: UserDetails): Promise<{ message
         userFormDetails.dob = ''
         return { message: ehrmsNotFoundMessage, reason: `e-HRMS code not found: ${ehrmsCode}` }
     }
+    const typed = typedMobile(userFormDetails.phone)
     Object.assign(userFormDetails, {
         ...splitEhrmsName(record.name),
         block: record.block,
@@ -426,7 +443,8 @@ const applyEhrmsRecord = async (userFormDetails: UserDetails): Promise<{ message
         facilityName: record.facilityName,
         facilityType: record.facilityType,
         hrmsId: record.ehrmsCode,
-        phone: record.phone ? Number(record.phone) : null,
+        // A number the ANM typed wins; else the e-HRMS one.
+        phone: (typed || record.phone) ? Number(typed || record.phone) : null,
         // Government ANMs have no nursing registration number on the form: the e-HRMS ID stands in.
         regNurseRegMidwifeNumber: record.ehrmsCode,
         serviceType: record.serviceType,
@@ -434,6 +452,12 @@ const applyEhrmsRecord = async (userFormDetails: UserDetails): Promise<{ message
     const missing = missingEhrmsFields(record)
     if (missing.length) {
         return { message: ehrmsIncompleteMessage, reason: `e-HRMS record incomplete, missing: ${missing.join(', ')}` }
+    }
+    if (!typed && !record.phone) {
+        return { message: ehrmsPhoneRequiredMessage, reason: 'No mobile number: none typed and none in e-HRMS' }
+    }
+    if (typed && typed !== record.phone) {
+        logInfo('EHRMS_CREATE_USER: mobile number typed, differs from e-HRMS', ehrmsCode)
     }
     return null
 }
