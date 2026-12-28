@@ -43,8 +43,10 @@ export const getDetailsAsPerRole = (userDetails: UserDetails) => {
                 if (userDetails?.serviceType === 'Contractual') {
                     return {
                         designation,
-                        orgId: '014017257506177024441',
-                        orgName: 'National Health Mission (UP)',
+                        // NHM (Uttar Pradesh) replaced 'National Health Mission (UP)' (014017257506177024441) in Dec 2026.
+                        // orgName is also sent as the channel for createUser and migrate, so it must match the org exactly.
+                        orgId: '0144024313254133763751',
+                        orgName: 'National Health Mission (Uttar Pradesh)',
                     }
                 }
             }
@@ -84,6 +86,8 @@ export const getDetailsAsPerRole = (userDetails: UserDetails) => {
 }
 
 export const validRootOrgs = [
+    'National Health Mission (Uttar Pradesh)',
+    // Kept so ANMs already registered under the old NHM org are moved to the new one, not refused.
     'National Health Mission (UP)',
     'Department of Medical Education Education and Training',
     'Directorate of Medical Health (UP)',
