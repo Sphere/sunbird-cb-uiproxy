@@ -1,31 +1,16 @@
 import axios from 'axios'
 import { Router } from 'express'
 import _ from 'lodash'
-import { Pool } from 'pg'
 import { axiosRequestConfigLong } from '../configs/request.config'
-import { CONSTANTS } from '../utils/env'
 import { logInfo } from '../utils/logger'
+import { createYsqlPool } from '../utils/ysqlPool'
 const unknownError = 'Failed due to unknown reason'
 
 export const ratingsSearch = Router()
 
 import { COURSE_SORT_FIELD, courseSortTime } from './adapters/courseSortDate'
 import { API_END_POINTS } from './apiConstants'
-const postgresConnectionDetails = {
-    database: CONSTANTS.POSTGRES_DATABASE,
-    host: CONSTANTS.POSTGRES_HOST,
-    password: CONSTANTS.POSTGRES_PASSWORD,
-    port: CONSTANTS.POSTGRES_PORT,
-    user: CONSTANTS.POSTGRES_USER,
-}
-
-const pool = new Pool({
-    database: postgresConnectionDetails.database,
-    host: postgresConnectionDetails.host,
-    password: postgresConnectionDetails.password,
-    port: Number(postgresConnectionDetails.port),
-    user: postgresConnectionDetails.user,
-})
+const pool = createYsqlPool('main', 'ratingsSearch')
 const headers = {
     Accept: 'application/json, text/plain, */*',
     /* tslint:disable-next-line */

@@ -1,6 +1,6 @@
 import { v4 as uuidv4 } from 'uuid'
-import { CONSTANTS } from '../utils/env'
 import { logError, logInfo } from '../utils/logger'
+import { createYsqlPool } from '../utils/ysqlPool'
 
 /**
  * Data-lake tracking for Meghalaya ANM self-registration: one row per /createUser attempt in
@@ -120,19 +120,12 @@ let pool: any = null
 // tslint:disable-next-line: no-any
 const getPool = (): any => {
   if (!pool) {
-    pool = new (require('pg')).Pool({
+    pool = createYsqlPool('dataLake', 'Meghalaya', {
       connectionTimeoutMillis: 10000,
-      database: CONSTANTS.DATA_LAKE_POSTGRES_DATABASE,
-      host: CONSTANTS.DATA_LAKE_POSTGRES_HOST,
       idleTimeoutMillis: 30000,
       max: 5,
-      password: CONSTANTS.DATA_LAKE_POSTGRES_PASSWORD,
-      port: CONSTANTS.DATA_LAKE_POSTGRES_PORT,
       statement_timeout: 30000,
-      user: CONSTANTS.DATA_LAKE_POSTGRES_USER,
     })
-    // tslint:disable-next-line: no-any
-    pool.on('error', (error: any) => logError('Meghalaya: idle data-lake connection error', JSON.stringify(error)))
   }
   return pool
 }

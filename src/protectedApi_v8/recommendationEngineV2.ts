@@ -1,10 +1,9 @@
 import axios from 'axios'
 import { Router } from 'express'
 import _ from 'lodash'
-import { Pool } from 'pg'
-import { CONSTANTS } from '../utils/env'
 import { logInfo } from '../utils/logger'
 import { extractUserToken } from '../utils/requestExtract'
+import { createYsqlPool } from '../utils/ysqlPool'
 import { API_END_POINTS } from './apiConstants'
 const nullResponseStatus = {
   responseCode: 'OK',
@@ -22,21 +21,7 @@ const headers = {
   rootorg: 'aastar',
 }
 const unknownError = 'Failed due to unknown reason'
-const postgresConnectionDetails = {
-  database: CONSTANTS.POSTGRES_DATABASE,
-  host: CONSTANTS.POSTGRES_HOST,
-  password: CONSTANTS.POSTGRES_PASSWORD,
-  port: CONSTANTS.POSTGRES_PORT,
-  user: CONSTANTS.POSTGRES_USER,
-}
-
-const pool = new Pool({
-  database: postgresConnectionDetails.database,
-  host: postgresConnectionDetails.host,
-  password: postgresConnectionDetails.password,
-  port: Number(postgresConnectionDetails.port),
-  user: postgresConnectionDetails.user,
-})
+const pool = createYsqlPool('main', 'recommendationEngineV2')
 
 export const recommendationEngineV2 = Router()
 recommendationEngineV2.get('/', async (req, res) => {

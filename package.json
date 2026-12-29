@@ -23,6 +23,7 @@
   "author": "Christopher Fernandes",
   "license": "ISC",
   "dependencies": {
+    "@dabh/diagnostics": "2.0.3",
     "@project-sunbird/ext-framework-server": "^0.1.28",
     "@project-sunbird/form-service": "0.0.15",
     "@types/cors": "^2.8.6",
@@ -70,12 +71,13 @@
     "node-polyfill-webpack-plugin": "^4.1.0",
     "node-xlsx": "^0.15.0",
     "path-to-regexp": "^6.2.0",
-    "pg": "^8.10.0",
+    "pg": "npm:@yugabytedb/pg@8.7.3-yb-11",
     "pino": "^6.11.3",
     "request": "^2.88.0",
     "socket.io": "^4.8.1",
     "socket.io-client": "^4.8.1",
-    "uuid": "^3.4.0"
+    "uuid": "^3.4.0",
+    "winston": "3.17.0"
   },
   "devDependencies": {
     "@types/archiver": "^6.0.3",

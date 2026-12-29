@@ -152,6 +152,11 @@ export const CONSTANTS = {
   DATA_LAKE_POSTGRES_DATABASE: env.DATA_LAKE_POSTGRES_DATABASE,
   DATA_LAKE_POSTGRES_PASSWORD: env.DATA_LAKE_POSTGRES_PASSWORD,
   DATA_LAKE_POSTGRES_PORT: env.DATA_LAKE_POSTGRES_PORT,
+  // YugabyteDB smart driver: 'true' spreads new YSQL connections across every node. Leave unset
+  // (off) for a plain PostgreSQL server. See src/utils/ysqlPool.ts.
+  YSQL_LOAD_BALANCE: env.YSQL_LOAD_BALANCE || 'false',
+  YSQL_SERVERS_REFRESH_INTERVAL: env.YSQL_SERVERS_REFRESH_INTERVAL || '',
+  YSQL_TOPOLOGY_KEYS: env.YSQL_TOPOLOGY_KEYS || '',
   PLAYLISTV1_API_BASE: env.PLAYLISTV1_API_BASE || env.SBEXT_API_BASE_2,
   PLAYLIST_API_BASE: env.PLAYLIST_API_BASE || env.SBEXT_API_BASE,
   // tslint:disable-next-line:ban

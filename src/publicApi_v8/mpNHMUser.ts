@@ -8,22 +8,13 @@ import { CONSTANTS } from '../utils/env'
 import { logError } from '../utils/logger'
 import { logInfo } from '../utils/logger'
 import { getDetailsAsPerRole, validRootOrgs } from '../utils/mpUtils'
+import { createYsqlPool } from '../utils/ysqlPool'
 import { API_END_POINTS } from './apiConstants'
-const pgPool = new (require('pg')).Pool({
+const pgPool = createYsqlPool('dataLake', 'MP NHM', {
     connectionTimeoutMillis: 10000,  // 10 seconds to establish connection
-    database: CONSTANTS.DATA_LAKE_POSTGRES_DATABASE,
-    host: CONSTANTS.DATA_LAKE_POSTGRES_HOST,
     idleTimeoutMillis: 30000,        // 30 seconds idle before closing
     max: 20,                          // Max 20 connections in pool
-    password: CONSTANTS.DATA_LAKE_POSTGRES_PASSWORD,
-    port: CONSTANTS.DATA_LAKE_POSTGRES_PORT,
     statement_timeout: 30000,         // 30 seconds for query execution
-    user: CONSTANTS.DATA_LAKE_POSTGRES_USER,
-})
-
-// Add error handling for pool
-pgPool.on('error', (error) => {
-    logError('Unexpected error on idle client in pool', JSON.stringify(error))
 })
 
 pgPool.on('connect', () => {
