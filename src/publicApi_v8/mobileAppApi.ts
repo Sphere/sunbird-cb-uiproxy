@@ -17,9 +17,9 @@ import { assessmentCreator } from '../utils/assessmentSubmitHelper'
 import { CONSTANTS } from '../utils/env'
 import { jumbler } from '../utils/jumbler'
 import { logError, logInfo } from '../utils/logger'
-import { svgSize, toSvgMarkup } from './adapters/certificateSvg'
 import { appendPilotMockEntity } from '../utils/pilotMockEntity'
 import { requestValidator } from '../utils/requestValidator'
+import { svgSize, toSvgMarkup } from './adapters/certificateSvg'
 import { adaptCourseHierarchyResponse } from './adapters/courseHierarchyAdapter'
 import {
   adaptUserReadResponse,
@@ -1263,14 +1263,15 @@ mobileAppApi.post('/learnerPath', async (req, res) => {
         status: 'FAILED',
       })
     }
-    const serviceResponse = await axios({
-      data: learnerPathBody,
-      headers: contentTypeHeader,
-      method: 'POST',
-      url: `${API_END_POINTS.UPDATE_LEARNER_PATH}`,
-    })
+     // tslint:disable:no-commented-code
+    // const serviceResponse = await axios({
+    //   data: learnerPathBody,
+    //   headers: contentTypeHeader,
+    //   method: 'POST',
+    //   url: `${API_END_POINTS.UPDATE_LEARNER_PATH}`,
+    // })
     res.status(200).json({
-      data: serviceResponse.data,
+     // data: serviceResponse.data,
       status: 'SUCCESS',
     })
   } catch (err) {
@@ -1297,7 +1298,7 @@ mobileAppApi.get('/learnerPath', async (req, res) => {
       headers: contentTypeHeader,
       method: 'GET',
       params: req.query,
-      url: `${API_END_POINTS.GET_LEARNER_PATH}`,
+      url: `${CONSTANTS.COMMON_SERVICE_API_BASE}/learnerpath`,
     })
     res.status(200).json({
       data: serviceResponse.data,
