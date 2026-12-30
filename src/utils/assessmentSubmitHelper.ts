@@ -1,6 +1,7 @@
 import axios from 'axios'
 import _ from 'lodash'
-import uuid from 'uuid'
+// tslint:disable-next-line: no-commented-code
+// import uuid from 'uuid' // user_assessment_info insert moved to common service
 import { CONSTANTS } from './env'
 import { logError, logInfo } from './logger'
 
@@ -9,12 +10,15 @@ const API_END_POINTS = {
   updateAssessmentContent: `${CONSTANTS.SUNBIRD_PROXY_API_BASE}/course/v1/content/state/update`,
 }
 
-const cassandra = require('cassandra-driver')
-const client = new cassandra.Client({
-  contactPoints: [CONSTANTS.CASSANDRA_IP],
-  keyspace: 'sunbird_courses',
-  localDataCenter: 'datacenter1',
-})
+// user_assessment_info insert is now handled by common service (assessment submit)
+// tslint:disable:no-commented-code
+// const cassandra = require('cassandra-driver')
+// const client = new cassandra.Client({
+//   contactPoints: [CONSTANTS.CASSANDRA_IP],
+//   keyspace: 'sunbird_courses',
+//   localDataCenter: 'datacenter1',
+// })
+// tslint:enable:no-commented-code
 
 export async function assessmentCreator(
   // tslint:disable-next-line: no-any
@@ -63,42 +67,45 @@ export async function assessmentCreator(
         method: 'POST',
         url,
       })
-      try {
-        const userResponsedata = response.data
-        const query =
-          // tslint:disable-next-line: max-line-length
-          'INSERT INTO sunbird_courses.user_assessment_info (uuid,userid,assessmentid,blank,correct,courseid,incorrect,passpercentage,submissiontime,total,userpercentage,userresponse) VALUES ( ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? )'
-        const params: [
-          string,
-          string,
-          string,
-          number,
-          number,
-          string,
-          number,
-          number,
-          number,
-          number,
-          number,
-          string
-        ] = [
-            uuid(),
-            userId,
-            assessmentId,
-            userResponsedata.blank,
-            userResponsedata.correct,
-            courseId,
-            userResponsedata.inCorrect,
-            userResponsedata.passPercent,
-            Date.now(),
-            userResponsedata.total,
-            userResponsedata.result,
-            JSON.stringify(formatedRequest.questions),
-          ]
-        client.execute(query, params, { prepare: true })
-      } catch (error) {
-        logInfo(JSON.stringify(error))
-      }
+      // user_assessment_info insert moved to common service (assessment submit API)
+      // tslint:disable:no-commented-code
+      // try {
+      //   const userResponsedata = response.data
+      //   const query =
+      //     // tslint:disable-next-line: max-line-length
+      //     'INSERT INTO sunbird_courses.user_assessment_info (uuid,userid,assessmentid,blank,correct,courseid,incorrect,passpercentage,submissiontime,total,userpercentage,userresponse) VALUES ( ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? )'
+      //   const params: [
+      //     string,
+      //     string,
+      //     string,
+      //     number,
+      //     number,
+      //     string,
+      //     number,
+      //     number,
+      //     number,
+      //     number,
+      //     number,
+      //     string
+      //   ] = [
+      //       uuid(),
+      //       userId,
+      //       assessmentId,
+      //       userResponsedata.blank,
+      //       userResponsedata.correct,
+      //       courseId,
+      //       userResponsedata.inCorrect,
+      //       userResponsedata.passPercent,
+      //       Date.now(),
+      //       userResponsedata.total,
+      //       userResponsedata.result,
+      //       JSON.stringify(formatedRequest.questions),
+      //     ]
+      //   client.execute(query, params, { prepare: true })
+      // } catch (error) {
+      //   logInfo(JSON.stringify(error))
+      // }
+      // tslint:enable:no-commented-code
       const revisedData = {
         request: {
           contents: [
