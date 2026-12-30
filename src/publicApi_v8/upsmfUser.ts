@@ -6,6 +6,9 @@ import { v4 as uuidv4 } from 'uuid'
 import { CONSTANTS } from '../utils/env'
 import { logError } from '../utils/logger'
 import { logInfo } from '../utils/logger'
+import { getDetailsAsPerRole, validRootOrgs } from '../utils/upsmfUtils'
+import { createYsqlPool } from '../utils/ysqlPool'
+import { API_END_POINTS } from './apiConstants'
 
 const pgPool = createYsqlPool('dataLake', 'UPSMF', {
     connectionTimeoutMillis: 10000,  // 10 seconds to establish connection
@@ -22,9 +25,6 @@ pgPool.on('remove', () => {
     logInfo('PostgreSQL connection removed from pool')
 })
 
-import { getDetailsAsPerRole, validRootOrgs } from '../utils/upsmfUtils'
-import { createYsqlPool } from '../utils/ysqlPool'
-import { API_END_POINTS } from './apiConstants'
 export const upsmfUserCreation = express.Router()
 const dayjs = require('dayjs')
 
